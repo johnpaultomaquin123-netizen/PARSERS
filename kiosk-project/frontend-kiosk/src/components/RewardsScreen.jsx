@@ -1,18 +1,10 @@
-import React from 'react';
 
-export default function RewardsScreen({ currentUser, onBack, onRedeemDiscount }) {
+export default function RewardsScreen({ currentUser, onRedeemDiscount }) {
   return (
     <div style={{ height: '100%', padding: '2rem', background: '#faf6f6', overflowY: 'auto', boxSizing: 'border-box' }}>
-      <button 
-        onClick={onBack} 
-        style={{ background: 'none', border: 'none', color: '#a91b1b', fontSize: '1rem', cursor: 'pointer', fontWeight: 'bold' }}
-      >
-        &lt; Back to Catalog
-      </button>
-
-      <div style={{ maxWidth: '520px', margin: '2rem auto', textAlign: 'center' }}>
+      <div style={{ maxWidth: '520px', margin: '1.5rem auto 0', textAlign: 'center' }}>
         <h2 style={{ color: '#a91b1b', marginBottom: '1.5rem', fontSize: '2rem', fontWeight: '800' }}>🎁 REWARDS</h2>
-        
+
         <div style={{ display: 'flex', backgroundColor: '#fff', padding: '1.8rem', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', marginBottom: '1.5rem' }}>
           <div style={{ flex: 1, borderRight: '1px solid #eee' }}>
             <p style={{ color: '#666', fontSize: '0.9rem', margin: '0 0 6px 0' }}>Wallet balance</p>
@@ -31,8 +23,8 @@ export default function RewardsScreen({ currentUser, onBack, onRedeemDiscount })
               <p style={{ fontWeight: 'bold', margin: '0 0 4px 0', color: '#222' }}>₱20 off any item</p>
               <p style={{ fontSize: '0.85rem', color: '#666', margin: 0 }}>50 pts</p>
             </div>
-            <button 
-              onClick={() => onRedeemDiscount(20)} 
+            <button
+              onClick={() => onRedeemDiscount(20)}
               style={{ backgroundColor: '#a91b1b', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
             >
               Redeem

@@ -1,21 +1,13 @@
-import React from 'react';
 
-export default function CartView({ cart, appliedDiscount, onBack, onCancelOrder, onCheckout }) {
+export default function CartView({ cart, appliedDiscount, onCancelOrder, onCheckout }) {
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const finalTotal = Math.max(0, subtotal - appliedDiscount);
 
   return (
-    <div style={{ height: '100%', padding: '2rem', background: '#faf6f6', overflowY: 'auto', boxSizing: 'border-box' }}>
-      <button 
-        onClick={onBack} 
-        style={{ background: 'none', border: 'none', color: '#a91b1b', fontSize: '1rem', cursor: 'pointer', fontWeight: 'bold' }}
-      >
-        &lt; Back to Catalog
-      </button>
-
-      <div style={{ maxWidth: '600px', margin: '2rem auto' }}>
+    <div style={{ height: '100%', padding: '2rem', background: '#faf6f6', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ width: '100%', maxWidth: '600px', margin: '1.5rem auto 0', flex: 1, display: 'flex', flexDirection: 'column' }}>
         <h2 style={{ color: '#a91b1b', textAlign: 'center', marginBottom: '1.5rem', fontSize: '2rem', fontWeight: '800' }}>MY CART</h2>
-        
+
         {cart.map(item => (
           <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: '1.2rem 1.5rem', borderRadius: '10px', marginBottom: '1rem', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
             <div>
@@ -27,7 +19,9 @@ export default function CartView({ cart, appliedDiscount, onBack, onCancelOrder,
         ))}
 
         {cart.length === 0 && (
-          <p style={{ textAlign: 'center', color: '#666', padding: '3rem 0' }}>Your cart is empty.</p>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '4rem' }}>
+            <p style={{ textAlign: 'center', color: '#666', fontSize: '1.15rem', margin: 0 }}>Your cart is empty.</p>
+          </div>
         )}
 
         {cart.length > 0 && (
@@ -47,14 +41,14 @@ export default function CartView({ cart, appliedDiscount, onBack, onCancelOrder,
               <span style={{ color: '#a91b1b' }}>₱{finalTotal.toFixed(2)}</span>
             </div>
             <div style={{ display: 'flex', gap: '1rem', marginTop: '1.8rem' }}>
-              <button 
-                onClick={onCancelOrder} 
+              <button
+                onClick={onCancelOrder}
                 style={{ flex: 1, backgroundColor: '#eee', color: '#333', padding: '1rem', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem' }}
               >
                 Cancel Order
               </button>
-              <button 
-                onClick={onCheckout} 
+              <button
+                onClick={onCheckout}
                 style={{ flex: 1, backgroundColor: '#a91b1b', color: '#fff', padding: '1rem', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem', boxShadow: '0 4px 12px rgba(169,27,27,0.3)' }}
               >
                 Check Out

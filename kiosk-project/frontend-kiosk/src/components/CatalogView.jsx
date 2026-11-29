@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 const CATEGORIES = ['Shirts', 'Caps', 'Lanyards', 'Keychain', 'Bags', 'Pins'];
 
@@ -10,6 +10,9 @@ const CATEGORY_ICONS = {
   Bags: '/Bags.png',
   Pins: '/Pins.png',
 };
+
+// Height of the bottom cart bar. Scales with the screen height (56px to 72px).
+const CART_BAR_HEIGHT = 'clamp(56px, 9vh, 72px)';
 
 const SUB_CATEGORIES_MAP = {
   Shirts: ['All', 'Polo Shirts', 'T-Shirts', 'Jersey', 'Uniform'],
@@ -63,16 +66,15 @@ export default function CatalogView({
   };
 
   return (
+    <>
     <div
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
-        bottom: '70px',
+        bottom: CART_BAR_HEIGHT,
         display: 'flex',
-        width: '100vw',
-        height: 'calc(100vh - 70px)',
         overflow: 'hidden',
         backgroundColor: '#ffffff',
         fontFamily: "'Montserrat', sans-serif",
@@ -87,30 +89,59 @@ export default function CatalogView({
         {`
           @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap');
 
+          /*
+            Category buttons.
+            --cat-btn-ratio = width / height of your TRIMMED PNG.
+            Example: 530x240 px -> 2.2 / 1. Change it if the image looks stretched.
+          */
           .png-cat-btn {
-            width: 100%;
-            height: 64px;
+            --cat-btn-ratio: 2.2 / 1;
+            width: 78%;
+            max-width: 180px;
+            height: auto;
+            aspect-ratio: var(--cat-btn-ratio);
+            flex-shrink: 0;
             padding: 0;
-            margin: 0;
+            margin: 0 auto;
             border: none;
-            border-radius: 16px;
+            border-radius: 20px; /* match the PNG's corner radius */
             background: transparent;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
             box-sizing: border-box;
             overflow: hidden;
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
                         filter 0.18s ease,
                         box-shadow 0.18s ease;
           }
+          .png-cat-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: fill; /* safe because the container matches the image ratio */
+            display: block;
+            pointer-events: none;
+          }
+          /* Selected state: salmon fill tinted through the PNG */
+          .png-cat-btn {
+            isolation: isolate;
+          }
+          .png-cat-btn.is-active {
+            background-color: #ff8585; /* change this to adjust the selected color */
+          }
+          .png-cat-btn.is-active img {
+            mix-blend-mode: multiply; /* lets the fill show through the light-pink PNG */
+          }
+
           .png-cat-btn:hover {
             transform: translateY(-2px) scale(1.03);
             filter: drop-shadow(0 8px 14px rgba(158, 15, 15, 0.28));
           }
           .png-cat-btn:active {
             transform: scale(0.97);
+            background-color: #ff8585;
+          }
+          .png-cat-btn:active img {
+            mix-blend-mode: multiply;
           }
 
           .merch-card {
@@ -166,7 +197,7 @@ export default function CatalogView({
         <span>{currentUser?.rewardPoints ?? 220} pts.</span>
       </button>
 
-      {/* --- LEFT SIDEBAR (Proportioned Full-Width PNG Category Buttons) --- */}
+      {/* --- LEFT SIDEBAR (Full-Width PNG Category Buttons) --- */}
       <aside
         style={{
           width: '250px',
@@ -176,7 +207,7 @@ export default function CatalogView({
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-start',
           gap: '0.55rem',
           boxSizing: 'border-box',
           zIndex: 5,
@@ -222,15 +253,14 @@ export default function CatalogView({
           </span>
         </div>
 
-        {/* Full-Sized Fitted PNG Category Buttons */}
+        {/* Category buttons: container now follows the PNG's aspect ratio */}
         <div
           style={{
             width: '100%',
-            flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'space-evenly',
-            gap: '0.55rem',
+            alignItems: 'center',
+            gap: '0.5rem',
           }}
         >
           {CATEGORIES.map((cat) => {
@@ -241,25 +271,13 @@ export default function CatalogView({
                 type="button"
                 onClick={() => handleCategoryClick(cat)}
                 aria-label={cat}
-                className="png-cat-btn"
+                className={`png-cat-btn${isActive ? ' is-active' : ''}`}
                 style={{
-                  outline: isActive ? '2.5px solid #9e0f0f' : 'none',
-                  outlineOffset: '1px',
-                  filter: isActive ? 'drop-shadow(0 6px 12px rgba(158, 15, 15, 0.28))' : 'none',
+                  transform: isActive ? 'scale(1.05)' : undefined,
+                  filter: isActive ? 'drop-shadow(0 6px 12px rgba(158, 15, 15, 0.4))' : 'none',
                 }}
               >
-                <img
-                  src={CATEGORY_ICONS[cat]}
-                  alt={cat}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'contain',
-                    display: 'block',
-                    pointerEvents: 'none',
-                    imageRendering: '-webkit-optimize-contrast',
-                  }}
-                />
+                <img src={CATEGORY_ICONS[cat]} alt={cat} />
               </button>
             );
           })}
@@ -379,7 +397,7 @@ export default function CatalogView({
               />
             </svg>
 
-            {/* Lowered Hero Heading (Fully Visible on Web Screen) */}
+            {/* Hero Heading */}
             <div
               style={{
                 position: 'relative',
@@ -544,104 +562,98 @@ export default function CatalogView({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))',
-                  gap: '1.4rem',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gridAutoRows: '210px',
+                  gridAutoFlow: 'dense',
+                  gap: '1.1rem',
                 }}
               >
-                {filteredItems.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onSelectItem && onSelectItem(item)}
-                    className="merch-card"
-                    style={{
-                      backgroundColor: '#ffffff',
-                      borderRadius: '16px',
-                      padding: '1.15rem',
-                      border: '1px solid #f0e4e4',
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.04)',
-                      position: 'relative',
-                    }}
-                  >
-                    {item.badge && (
-                      <span
+                {filteredItems.map((item) => {
+                  const isFeatured = Boolean(item.featured);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => onSelectItem && onSelectItem(item)}
+                      className="merch-card"
+                      style={{
+                        gridColumn: isFeatured ? 'span 2' : 'span 1',
+                        gridRow: isFeatured ? 'span 2' : 'span 1',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        backgroundColor: '#ffffff',
+                        borderRadius: '14px',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.06)',
+                        position: 'relative',
+                      }}
+                    >
+                      {item.badge && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: '10px',
+                            left: '10px',
+                            backgroundColor: '#9e0f0f',
+                            color: '#ffffff',
+                            fontSize: '0.7rem',
+                            padding: '3px 12px 3px 8px',
+                            fontWeight: 700,
+                            zIndex: 2,
+                            clipPath: 'polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%)',
+                          }}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+
+                      {/* Product photo */}
+                      <div
                         style={{
-                          position: 'absolute',
-                          top: '12px',
-                          left: '12px',
-                          backgroundColor: '#9e0f0f',
-                          color: '#ffffff',
-                          fontSize: '0.72rem',
-                          padding: '4px 9px',
-                          borderRadius: '6px',
-                          fontWeight: 700,
-                          zIndex: 2,
+                          flex: 1,
+                          minHeight: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '0.5rem',
+                          backgroundColor: '#ffffff',
                         }}
                       >
-                        {item.badge}
-                      </span>
-                    )}
+                        <img
+                          src={item.image || CATEGORY_ICONS[item.category]}
+                          alt={item.name}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                          }}
+                        />
+                      </div>
 
-                    <div
-                      style={{
-                        height: '145px',
-                        backgroundColor: '#fbf6f6',
-                        borderRadius: '12px',
-                        marginBottom: '0.9rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {item.image ? (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          style={{
-                            width: '88%',
-                            height: '88%',
-                            objectFit: 'contain',
-                          }}
-                        />
-                      ) : (
-                        <img
-                          src={CATEGORY_ICONS[item.category]}
-                          alt={item.name}
-                          style={{
-                            height: '44px',
-                            width: 'auto',
-                            objectFit: 'contain',
-                          }}
-                        />
-                      )}
+                      {/* Red name + price bar */}
+                      <div
+                        style={{
+                          backgroundColor: '#a30000',
+                          color: '#ffffff',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          padding: isFeatured ? '1rem 1.1rem' : '0.4rem 0.7rem',
+                          borderRadius: isFeatured ? '14px' : '0',
+                          margin: isFeatured ? '0 0.4rem 0.4rem' : 0,
+                          fontFamily: "'Montserrat', sans-serif",
+                          fontWeight: isFeatured ? 700 : 600,
+                          fontSize: isFeatured ? '1rem' : '0.62rem',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <span>{item.name}</span>
+                        <span>₱{Number(item.price || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                      </div>
                     </div>
-
-                    <h4
-                      style={{
-                        fontFamily: "'Montserrat', sans-serif",
-                        fontSize: '1rem',
-                        fontWeight: 700,
-                        margin: '0 0 6px 0',
-                        color: '#1a1a1a',
-                      }}
-                    >
-                      {item.name}
-                    </h4>
-
-                    <p
-                      style={{
-                        fontFamily: "'Montserrat', sans-serif",
-                        color: '#9e0f0f',
-                        fontWeight: 800,
-                        fontSize: '1.05rem',
-                        margin: 0,
-                      }}
-                    >
-                      ₱{Number(item.price || 0).toFixed(2)}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div
@@ -672,56 +684,53 @@ export default function CatalogView({
             )}
           </div>
         )}
-
-        {/* --- BOTTOM-RIGHT CORNER CART TRIGGER (Red /Cart.png Preserved) --- */}
-        {(onShowCart || onOpenCart) && (
-          <button
-            type="button"
-            onClick={handleCartTrigger}
-            aria-label="Show Cart"
-            className="corner-pill-btn"
-            style={{
-              position: 'fixed',
-              bottom: '1.1rem',
-              right: '1.5rem',
-              zIndex: 75,
-              backgroundColor: '#ffffff',
-              border: '2px solid #8f0b0b',
-              borderRadius: '9999px',
-              padding: '0.55rem 1.3rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '10px',
-              cursor: 'pointer',
-              boxShadow: '0 8px 22px rgba(0, 0, 0, 0.32)',
-            }}
-          >
-            <img
-              src="/Cart.png"
-              alt="Cart"
-              style={{
-                width: '28px',
-                height: '28px',
-                objectFit: 'contain',
-                display: 'block',
-                filter: 'none',
-                imageRendering: '-webkit-optimize-contrast',
-              }}
-            />
-            <span
-              style={{
-                fontFamily: "'Montserrat', sans-serif",
-                color: '#8f0b0b',
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                letterSpacing: '0.3px',
-              }}
-            >
-              Show Cart ({cartCount} items)
-            </span>
-          </button>
-        )}
       </main>
     </div>
+
+    {/* --- BOTTOM "SHOW CART" BAR (white, full width, pinned to the bottom) --- */}
+    <button
+      type="button"
+      onClick={handleCartTrigger}
+      aria-label="Show Cart"
+      style={{
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: CART_BAR_HEIGHT,
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'clamp(8px, 1.6vw, 12px)',
+        padding: '0 clamp(0.75rem, 3vw, 1.5rem)',
+        backgroundColor: '#ffffff',
+        border: 'none',
+        borderTop: '1px solid #ece3e3',
+        boxShadow: '0 -4px 14px rgba(0, 0, 0, 0.08)',
+        cursor: 'pointer',
+        boxSizing: 'border-box',
+        fontFamily: "'Montserrat', sans-serif",
+        // If no onShowCart/onOpenCart is passed, let clicks reach the cart bar underneath
+        pointerEvents: onShowCart || onOpenCart ? 'auto' : 'none',
+      }}
+    >
+      <img
+        src="/Cart.png"
+        alt=""
+        style={{ width: 'clamp(26px, 4.5vw, 36px)', height: 'clamp(26px, 4.5vw, 36px)', objectFit: 'contain', display: 'block' }}
+      />
+      <span style={{ color: '#1a1a1a', fontSize: 'clamp(0.85rem, 2.4vw, 1rem)', fontWeight: 500, whiteSpace: 'nowrap' }}>Show Cart</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true" style={{ width: 'clamp(12px, 2.4vw, 16px)', height: 'clamp(12px, 2.4vw, 16px)', flexShrink: 0 }}>
+        <path
+          d="M2.5 11 L8 5 L13.5 11"
+          fill="none"
+          stroke="#111111"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+    </>
   );
 }
