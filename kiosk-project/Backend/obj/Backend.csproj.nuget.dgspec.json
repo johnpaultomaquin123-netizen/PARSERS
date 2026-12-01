@@ -1,23 +1,23 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\John Paul\\PARSERS\\kiosk-project\\Backend\\Backend.csproj": {}
+    "C:\\Users\\Nikol\\OneDrive\\Documents\\FinalProj\\PARSERS\\kiosk-project\\Backend\\Backend.csproj": {}
   },
   "projects": {
-    "C:\\Users\\John Paul\\PARSERS\\kiosk-project\\Backend\\Backend.csproj": {
+    "C:\\Users\\Nikol\\OneDrive\\Documents\\FinalProj\\PARSERS\\kiosk-project\\Backend\\Backend.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\John Paul\\PARSERS\\kiosk-project\\Backend\\Backend.csproj",
+        "projectUniqueName": "C:\\Users\\Nikol\\OneDrive\\Documents\\FinalProj\\PARSERS\\kiosk-project\\Backend\\Backend.csproj",
         "projectName": "Backend",
-        "projectPath": "C:\\Users\\John Paul\\PARSERS\\kiosk-project\\Backend\\Backend.csproj",
-        "packagesPath": "C:\\Users\\John Paul\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\John Paul\\PARSERS\\kiosk-project\\Backend\\obj\\",
+        "projectPath": "C:\\Users\\Nikol\\OneDrive\\Documents\\FinalProj\\PARSERS\\kiosk-project\\Backend\\Backend.csproj",
+        "packagesPath": "C:\\Users\\Nikol\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Nikol\\OneDrive\\Documents\\FinalProj\\PARSERS\\kiosk-project\\Backend\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
         ],
         "configFilePaths": [
-          "C:\\Users\\John Paul\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\Nikol\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],

@@ -1,26 +1,130 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+function formatIsoDate(year, monthIndex, day) {
+  const mm = String(monthIndex + 1).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
+function formatDisplayDate(isoStr) {
+  if (!isoStr) return '';
+  const [y, m, d] = isoStr.split('-').map(Number);
+  if (!y || !m || !d) return isoStr;
+  return `${MONTHS[m - 1]} ${d}, ${y}`;
+}
 
 export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
+  const today = new Date();
+  const todayYear = today.getFullYear();
+  const todayMonth = today.getMonth();
+  const todayDay = today.getDate();
+  const todayIso = formatIsoDate(todayYear, todayMonth, todayDay);
+
   const [schoolId, setSchoolId] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [showKeyboard, setShowKeyboard] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [localError, setLocalError] = useState('');
+
+  // Calendar view state (defaults to a sensible student birth year when opened empty)
+  const [viewYear, setViewYear] = useState(todayYear - 18);
+  const [viewMonth, setViewMonth] = useState(0);
+
+  const calendarRef = useRef(null);
+
+  useEffect(() => {
+    setLocalError('');
+  }, [errorMessage]);
+
+  const openCalendar = (e) => {
+    if (e) e.stopPropagation();
+    setShowKeyboard(false);
+    setLocalError('');
+
+    if (birthDate) {
+      const [y, m] = birthDate.split('-').map(Number);
+      if (y && m) {
+        setViewYear(y);
+        setViewMonth(m - 1);
+      }
+    } else {
+      setViewYear(todayYear - 18);
+      setViewMonth(0);
+    }
+    setShowCalendar((prev) => !prev);
+  };
+
+  const handleSelectDay = (day) => {
+    const iso = formatIsoDate(viewYear, viewMonth, day);
+    if (iso > todayIso) return;
+    setBirthDate(iso);
+    setLocalError('');
+    setShowCalendar(false);
+  };
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => Math.max(1920, y - 1));
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewYear === todayYear && viewMonth >= todayMonth) return;
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => Math.min(todayYear, y + 1));
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    if (!schoolId || !birthDate) return;
+    const trimmedId = schoolId.trim();
+
+    if (!/^\d{7}$/.test(trimmedId)) {
+      setLocalError('School ID must be exactly 7 digits.');
+      return;
+    }
+
+    if (!birthDate) {
+      setLocalError('Please select your birth date.');
+      return;
+    }
+
+    if (birthDate > todayIso) {
+      setLocalError('Birth date cannot be in the future.');
+      return;
+    }
+
+    setLocalError('');
     setShowKeyboard(false);
-    onRegister(schoolId, birthDate);
+    setShowCalendar(false);
+    onRegister(trimmedId, birthDate);
   };
 
   const handleKeyPress = (key) => {
     if (key === 'BACKSPACE') {
       setSchoolId((prev) => prev.slice(0, -1));
+      setLocalError('');
     } else if (key === 'CLEAR') {
       setSchoolId('');
+      setLocalError('');
     } else if (key === 'ENTER') {
       setShowKeyboard(false);
     } else if (/^\d$/.test(key)) {
-      setSchoolId((prev) => prev + key);
+      setSchoolId((prev) => (prev.length < 7 ? prev + key : prev));
+      setLocalError('');
     }
   };
 
@@ -31,9 +135,31 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
     ['CLEAR', '0', 'BACKSPACE'],
   ];
 
+  // Build calendar cells for viewYear / viewMonth
+  const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const calendarCells = [];
+  for (let i = 0; i < firstDayOfMonth; i += 1) {
+    calendarCells.push(null);
+  }
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    calendarCells.push(d);
+  }
+
+  const yearOptions = [];
+  for (let y = todayYear; y >= 1940; y -= 1) {
+    yearOptions.push(y);
+  }
+
+  const isNextMonthDisabled = viewYear === todayYear && viewMonth >= todayMonth;
+  const displayError = localError || errorMessage;
+
   return (
     <div
-      onClick={() => setShowKeyboard(false)}
+      onClick={() => {
+        setShowKeyboard(false);
+        setShowCalendar(false);
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -56,6 +182,11 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
       <style>
         {`
           @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
+
+          @keyframes calPop {
+            from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+          }
 
           .register-submit-btn {
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
@@ -82,10 +213,32 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           .kiosk-key-btn:active {
             transform: scale(0.95);
           }
+
+          .cal-day-btn {
+            transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+          }
+          .cal-day-btn:hover:not(:disabled) {
+            background-color: #fde8e8;
+            color: #9e0f0f;
+            transform: scale(1.06);
+          }
+          .cal-day-btn:active:not(:disabled) {
+            transform: scale(0.95);
+          }
+
+          .cal-nav-btn {
+            transition: background-color 0.15s ease, transform 0.12s ease;
+          }
+          .cal-nav-btn:hover:not(:disabled) {
+            background-color: #f4e3e3;
+          }
+          .cal-nav-btn:active:not(:disabled) {
+            transform: scale(0.94);
+          }
         `}
       </style>
 
-      {/* --- TOP-LEFT & TOP-RIGHT LAYERED ACCENT CURVES SVG (Exact Match to LoginScreen.jsx) --- */}
+      {/* --- TOP-LEFT & TOP-RIGHT LAYERED ACCENT CURVES SVG --- */}
       <svg
         viewBox="0 0 1440 360"
         preserveAspectRatio="none"
@@ -114,36 +267,16 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           </linearGradient>
         </defs>
 
-        {/* --- LEFT SIDE LAYERED CURVES --- */}
-        <path
-          d="M540,0 L0,0 L0,340 C140,235 300,115 540,0 Z"
-          fill="url(#authTopWaveLight)"
-        />
-        <path
-          d="M440,0 L0,0 L0,260 C120,175 250,85 440,0 Z"
-          fill="url(#authTopWaveMid)"
-        />
-        <path
-          d="M340,0 L0,0 L0,185 C100,120 200,55 340,0 Z"
-          fill="url(#authTopWaveDark)"
-        />
+        <path d="M540,0 L0,0 L0,340 C140,235 300,115 540,0 Z" fill="url(#authTopWaveLight)" />
+        <path d="M440,0 L0,0 L0,260 C120,175 250,85 440,0 Z" fill="url(#authTopWaveMid)" />
+        <path d="M340,0 L0,0 L0,185 C100,120 200,55 340,0 Z" fill="url(#authTopWaveDark)" />
 
-        {/* --- RIGHT SIDE LAYERED CURVES --- */}
-        <path
-          d="M900,0 L1440,0 L1440,340 C1300,235 1140,115 900,0 Z"
-          fill="url(#authTopWaveLight)"
-        />
-        <path
-          d="M1000,0 L1440,0 L1440,260 C1320,175 1190,85 1000,0 Z"
-          fill="url(#authTopWaveMid)"
-        />
-        <path
-          d="M1100,0 L1440,0 L1440,185 C1340,120 1240,55 1100,0 Z"
-          fill="url(#authTopWaveDark)"
-        />
+        <path d="M900,0 L1440,0 L1440,340 C1300,235 1140,115 900,0 Z" fill="url(#authTopWaveLight)" />
+        <path d="M1000,0 L1440,0 L1440,260 C1320,175 1190,85 1000,0 Z" fill="url(#authTopWaveMid)" />
+        <path d="M1100,0 L1440,0 L1440,185 C1340,120 1240,55 1100,0 Z" fill="url(#authTopWaveDark)" />
       </svg>
 
-      {/* --- BOTTOM LAYERED CURVED WAVES SVG (Exact Match to LoginScreen.jsx) --- */}
+      {/* --- BOTTOM LAYERED CURVED WAVES SVG --- */}
       <svg
         viewBox="0 0 1440 560"
         preserveAspectRatio="none"
@@ -172,24 +305,12 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           </linearGradient>
         </defs>
 
-        {/* Back sweeping S-curve wave */}
-        <path
-          d="M0,330 C320,240 560,360 920,240 C1160,160 1320,60 1440,10 L1440,560 L0,560 Z"
-          fill="url(#botWaveLight)"
-        />
-        {/* Middle wave */}
-        <path
-          d="M0,410 C380,310 680,420 1050,290 C1240,220 1360,150 1440,110 L1440,560 L0,560 Z"
-          fill="url(#botWaveMid)"
-        />
-        {/* Foreground deep maroon base wave */}
-        <path
-          d="M0,490 C440,400 820,470 1180,340 C1310,290 1390,250 1440,220 L1440,560 L0,560 Z"
-          fill="url(#botWaveDark)"
-        />
+        <path d="M0,330 C320,240 560,360 920,240 C1160,160 1320,60 1440,10 L1440,560 L0,560 Z" fill="url(#botWaveLight)" />
+        <path d="M0,410 C380,310 680,420 1050,290 C1240,220 1360,150 1440,110 L1440,560 L0,560 Z" fill="url(#botWaveMid)" />
+        <path d="M0,490 C440,400 820,470 1180,340 C1310,290 1390,250 1440,220 L1440,560 L0,560 Z" fill="url(#botWaveDark)" />
       </svg>
 
-      {/* --- TOP HEADER (White Back Button on Left Curve + Centered Logo & Title) --- */}
+      {/* --- TOP HEADER --- */}
       <header
         style={{
           position: 'relative',
@@ -203,7 +324,6 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           flexShrink: 0,
         }}
       >
-        {/* Top-Left White Back Button */}
         <button
           type="button"
           onClick={(e) => {
@@ -244,7 +364,6 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           Back
         </button>
 
-        {/* Centered Logo & PARSERS MERCHANDISE Title */}
         <div
           style={{
             display: 'flex',
@@ -309,7 +428,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           Register
         </h2>
 
-        {errorMessage && (
+        {displayError && (
           <p
             style={{
               width: '100%',
@@ -325,7 +444,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               textAlign: 'center',
             }}
           >
-            {errorMessage}
+            {displayError}
           </p>
         )}
 
@@ -358,14 +477,23 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
+            maxLength={7}
             value={schoolId}
-            onFocus={() => setShowKeyboard(true)}
-            onClick={(e) => {
-              e.stopPropagation();
+            onFocus={() => {
+              setShowCalendar(false);
               setShowKeyboard(true);
             }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowCalendar(false);
+              setShowKeyboard(true);
+            }}
+            onChange={(e) => {
+              setSchoolId(e.target.value.replace(/\D/g, '').slice(0, 7));
+              setLocalError('');
+            }}
             readOnly
-            placeholder="Tap to enter School ID"
+            placeholder="Tap to enter 7-digit School ID"
             required
             style={{
               width: '100%',
@@ -385,48 +513,338 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
             }}
           />
 
-          {/* Birth Date Field */}
-          <label
-            htmlFor="register-birthdate-input"
-            style={{
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: '1.1rem',
-              fontWeight: 500,
-              color: '#1a1a1a',
-              marginBottom: '0.45rem',
-              textAlign: 'left',
-            }}
+          {/* Birth Date Field + Aesthetic Calendar Popover */}
+          <div
+            ref={calendarRef}
+            onClick={(e) => e.stopPropagation()}
+            style={{ position: 'relative', width: '100%' }}
           >
-            Birth Date:
-          </label>
+            <label
+              htmlFor="register-birthdate-btn"
+              style={{
+                display: 'block',
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: '1.1rem',
+                fontWeight: 500,
+                color: '#1a1a1a',
+                marginBottom: '0.45rem',
+                textAlign: 'left',
+              }}
+            >
+              Birth Date:
+            </label>
 
-          <input
-            id="register-birthdate-input"
-            type="date"
-            value={birthDate}
-            onFocus={() => setShowKeyboard(false)}
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowKeyboard(false);
-            }}
-            onChange={(e) => setBirthDate(e.target.value)}
-            required
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: '0.95rem 1.25rem',
-              borderRadius: '14px',
-              border: '1.6px solid #7a0c0c',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: '1.15rem',
-              fontWeight: 600,
-              color: '#111111',
-              outline: 'none',
-              backgroundColor: '#ffffff',
-              boxShadow: '0 4px 10px rgba(0, 0, 0, 0.12)',
-              cursor: 'pointer',
-            }}
-          />
+            <button
+              id="register-birthdate-btn"
+              type="button"
+              onClick={openCalendar}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '0.95rem 1.25rem',
+                borderRadius: '14px',
+                border: showCalendar ? '2px solid #a91b1b' : '1.6px solid #7a0c0c',
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: '1.15rem',
+                fontWeight: 600,
+                color: birthDate ? '#111111' : '#7a7a7a',
+                outline: 'none',
+                backgroundColor: '#ffffff',
+                boxShadow: showCalendar
+                  ? '0 6px 16px rgba(169, 27, 27, 0.18)'
+                  : '0 4px 10px rgba(0, 0, 0, 0.12)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                textAlign: 'left',
+              }}
+            >
+              <span>{birthDate ? formatDisplayDate(birthDate) : 'Select birth date'}</span>
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#9e0f0f',
+                }}
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="4" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </span>
+            </button>
+
+            {showCalendar && (
+              <div
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  width: 'min(92vw, 370px)',
+                  backgroundColor: '#ffffff',
+                  borderRadius: '20px',
+                  border: '1.5px solid #e7d4d4',
+                  boxShadow: '0 22px 48px rgba(45, 5, 5, 0.28)',
+                  padding: '1.15rem',
+                  zIndex: 300,
+                  boxSizing: 'border-box',
+                  animation: 'calPop 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                {/* Calendar Header: Month & Year Pickers + Prev/Next */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.4rem',
+                    marginBottom: '0.9rem',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={handlePrevMonth}
+                    className="cal-nav-btn"
+                    aria-label="Previous month"
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '10px',
+                      border: '1px solid #e5d2d2',
+                      backgroundColor: '#fdf8f8',
+                      color: '#8f0b0b',
+                      fontWeight: 800,
+                      fontSize: '1.1rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ‹
+                  </button>
+
+                  <div style={{ display: 'flex', gap: '0.4rem', flex: 1, justifyContent: 'center' }}>
+                    <select
+                      aria-label="Month"
+                      value={viewMonth}
+                      onChange={(e) => setViewMonth(Number(e.target.value))}
+                      style={{
+                        padding: '0.42rem 0.55rem',
+                        borderRadius: '10px',
+                        border: '1.5px solid #d9bcbc',
+                        backgroundColor: '#fffafa',
+                        color: '#640909',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        outline: 'none',
+                      }}
+                    >
+                      {MONTHS.map((mName, idx) => {
+                        const disabledMonth = viewYear === todayYear && idx > todayMonth;
+                        return (
+                          <option key={mName} value={idx} disabled={disabledMonth}>
+                            {mName}
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    <select
+                      aria-label="Year"
+                      value={viewYear}
+                      onChange={(e) => {
+                        const nextY = Number(e.target.value);
+                        setViewYear(nextY);
+                        if (nextY === todayYear && viewMonth > todayMonth) {
+                          setViewMonth(todayMonth);
+                        }
+                      }}
+                      style={{
+                        padding: '0.42rem 0.55rem',
+                        borderRadius: '10px',
+                        border: '1.5px solid #d9bcbc',
+                        backgroundColor: '#fffafa',
+                        color: '#640909',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        outline: 'none',
+                      }}
+                    >
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleNextMonth}
+                    disabled={isNextMonthDisabled}
+                    className="cal-nav-btn"
+                    aria-label="Next month"
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '10px',
+                      border: '1px solid #e5d2d2',
+                      backgroundColor: isNextMonthDisabled ? '#f5f5f5' : '#fdf8f8',
+                      color: isNextMonthDisabled ? '#bbbbbb' : '#8f0b0b',
+                      fontWeight: 800,
+                      fontSize: '1.1rem',
+                      cursor: isNextMonthDisabled ? 'not-allowed' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ›
+                  </button>
+                </div>
+
+                {/* Weekday Headers */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    gap: '0.2rem',
+                    marginBottom: '0.35rem',
+                    textAlign: 'center',
+                  }}
+                >
+                  {WEEKDAYS.map((wd) => (
+                    <span
+                      key={wd}
+                      style={{
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        color: '#9e0f0f',
+                        padding: '0.2rem 0',
+                      }}
+                    >
+                      {wd}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Days Grid */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    gap: '0.25rem',
+                  }}
+                >
+                  {calendarCells.map((day, idx) => {
+                    if (!day) {
+                      return <div key={`empty-${idx}`} style={{ height: '38px' }} />;
+                    }
+
+                    const cellIso = formatIsoDate(viewYear, viewMonth, day);
+                    const isSelected = birthDate === cellIso;
+                    const isFuture = cellIso > todayIso;
+                    const isToday = cellIso === todayIso;
+
+                    return (
+                      <button
+                        key={cellIso}
+                        type="button"
+                        disabled={isFuture}
+                        onClick={() => handleSelectDay(day)}
+                        className="cal-day-btn"
+                        style={{
+                          height: '38px',
+                          borderRadius: '10px',
+                          border: isToday && !isSelected ? '1.5px solid #b31414' : '1px solid transparent',
+                          background: isSelected
+                            ? 'linear-gradient(180deg, #b31414 0%, #8f0b0b 100%)'
+                            : 'transparent',
+                          color: isFuture ? '#cccccc' : isSelected ? '#ffffff' : '#1f1f1f',
+                          fontFamily: "'Montserrat', sans-serif",
+                          fontSize: '0.88rem',
+                          fontWeight: isSelected || isToday ? 700 : 500,
+                          cursor: isFuture ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Footer Actions */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginTop: '0.85rem',
+                    paddingTop: '0.7rem',
+                    borderTop: '1px solid #f0e4e4',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBirthDate('');
+                      setShowCalendar(false);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#8f0d0d',
+                      fontFamily: "'Montserrat', sans-serif",
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      padding: '0.3rem 0.5rem',
+                    }}
+                  >
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCalendar(false)}
+                    style={{
+                      backgroundColor: '#f7dada',
+                      border: 'none',
+                      borderRadius: '8px',
+                      color: '#8f0d0d',
+                      fontFamily: "'Montserrat', sans-serif",
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      padding: '0.38rem 0.8rem',
+                    }}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Register Submit Button */}
           <button
@@ -472,7 +890,6 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           }}
         >
           <div style={{ maxWidth: '420px', margin: '0 auto' }}>
-            {/* Numeric Grid */}
             <div
               style={{
                 display: 'grid',
@@ -509,7 +926,6 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               })}
             </div>
 
-            {/* Full-width Enter Button */}
             <button
               type="button"
               onClick={() => handleKeyPress('ENTER')}
