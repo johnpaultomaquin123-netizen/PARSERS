@@ -67,7 +67,7 @@ export default function AuthScreen({ onSelectMode, onBack }) {
           top: 0,
           left: 0,
           width: '100%',
-          height: '26%',
+          height: '24%',
           zIndex: 1,
           pointerEvents: 'none',
         }}
@@ -88,34 +88,28 @@ export default function AuthScreen({ onSelectMode, onBack }) {
         </defs>
 
         {/* --- LEFT SIDE LAYERED CURVES --- */}
-        {/* Outer soft crimson curve sweeping from top-left to left edge */}
         <path
           d="M540,0 L0,0 L0,340 C140,235 300,115 540,0 Z"
           fill="url(#authTopWaveLight)"
         />
-        {/* Middle crimson curve */}
         <path
           d="M440,0 L0,0 L0,260 C120,175 250,85 440,0 Z"
           fill="url(#authTopWaveMid)"
         />
-        {/* Inner deep maroon curve */}
         <path
           d="M340,0 L0,0 L0,185 C100,120 200,55 340,0 Z"
           fill="url(#authTopWaveDark)"
         />
 
         {/* --- RIGHT SIDE LAYERED CURVES --- */}
-        {/* Outer soft crimson curve sweeping from top-right to right edge */}
         <path
           d="M900,0 L1440,0 L1440,340 C1300,235 1140,115 900,0 Z"
           fill="url(#authTopWaveLight)"
         />
-        {/* Middle crimson curve */}
         <path
           d="M1000,0 L1440,0 L1440,260 C1320,175 1190,85 1000,0 Z"
           fill="url(#authTopWaveMid)"
         />
-        {/* Inner deep maroon curve */}
         <path
           d="M1100,0 L1440,0 L1440,185 C1340,120 1240,55 1100,0 Z"
           fill="url(#authTopWaveDark)"
@@ -131,7 +125,7 @@ export default function AuthScreen({ onSelectMode, onBack }) {
           bottom: 0,
           left: 0,
           width: '100%',
-          height: '44%',
+          height: '32%',
           zIndex: 1,
           pointerEvents: 'none',
         }}
@@ -177,7 +171,7 @@ export default function AuthScreen({ onSelectMode, onBack }) {
           alignItems: 'center',
           justifyContent: 'center',
           width: '100%',
-          padding: '1.1rem 2rem 0.25rem',
+          padding: '0.85rem 2rem 0.1rem',
           boxSizing: 'border-box',
           flexShrink: 0,
         }}
@@ -260,14 +254,16 @@ export default function AuthScreen({ onSelectMode, onBack }) {
         style={{
           position: 'relative',
           zIndex: 2,
+          flex: 1,
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'flex-start',
           width: '100%',
-          padding: '0.75rem 1.5rem 0',
+          padding: '1.55rem 1.5rem 2.2rem',
           boxSizing: 'border-box',
-          gap: '2.1rem',
+          gap: '1.90rem',
         }}
       >
         {/* Clickable Crimson Circle Container & Merch Showcase (Visual Only - No Redirect) */}
@@ -277,10 +273,10 @@ export default function AuthScreen({ onSelectMode, onBack }) {
           aria-label="Parsers Merchandise Showcase"
           className="merch-circle-btn"
           style={{
-            width: 'clamp(330px, 47vh, 470px)',
-            height: 'clamp(330px, 47vh, 470px)',
-            maxWidth: '86vw',
-            maxHeight: '86vw',
+            width: 'clamp(330px, 45vh, 485px)',
+            height: 'clamp(330px, 45vh, 485px)',
+            maxWidth: '90vw',
+            maxHeight: '90vw',
             borderRadius: '50%',
             border: 'none',
             padding: 0,
@@ -299,8 +295,8 @@ export default function AuthScreen({ onSelectMode, onBack }) {
             src="/bsitmerch.png"
             alt="Parsers Merchandise Showcase"
             style={{
-              width: '84%',
-              height: '84%',
+              width: '86%',
+              height: '86%',
               objectFit: 'contain',
               display: 'block',
               imageRendering: '-webkit-optimize-contrast',
@@ -309,15 +305,15 @@ export default function AuthScreen({ onSelectMode, onBack }) {
           />
         </button>
 
-        {/* Login & Register Action Buttons Positioned Slightly Lower */}
+        {/* Login & Register Action Buttons */}
         <div
           style={{
             width: '100%',
-            maxWidth: '420px',
+            maxWidth: '470px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '0.9rem',
+            gap: '0.65rem',
           }}
         >
           <button
@@ -326,13 +322,13 @@ export default function AuthScreen({ onSelectMode, onBack }) {
             className="auth-btn"
             style={{
               width: '100%',
-              padding: '0.9rem 2rem',
+              padding: '0.8rem 2.25rem',
               backgroundColor: '#ffffff',
               color: '#a31212',
               border: '1.8px solid #8f0d0d',
               borderRadius: '14px',
               fontFamily: "'Montserrat', sans-serif",
-              fontSize: '1.18rem',
+              fontSize: '1.14rem',
               fontWeight: 700,
               cursor: 'pointer',
               boxShadow: '0 5px 12px rgba(0, 0, 0, 0.14)',
@@ -348,13 +344,13 @@ export default function AuthScreen({ onSelectMode, onBack }) {
             className="auth-btn"
             style={{
               width: '100%',
-              padding: '0.9rem 2rem',
+              padding: '0.8rem 2.25rem',
               background: 'linear-gradient(180deg, #b31414 0%, #8f0b0b 100%)',
               color: '#ffffff',
               border: 'none',
               borderRadius: '14px',
               fontFamily: "'Montserrat', sans-serif",
-              fontSize: '1.18rem',
+              fontSize: '1.14rem',
               fontWeight: 700,
               cursor: 'pointer',
               boxShadow: '0 6px 14px rgba(122, 9, 9, 0.32)',

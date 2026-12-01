@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const INVENTORY_API_BASE = 'http://localhost:5099/api/inventory';
@@ -32,6 +32,7 @@ export default function AdminDashboard({ onLogout }) {
   // Wallet Requests Floating Modal State
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [walletRequests, setWalletRequests] = useState([]);
+  const [pendingCount, setPendingCount] = useState(0);
   const [walletFilter, setWalletFilter] = useState('pending'); // 'pending' | 'all'
   const [walletLoading, setWalletLoading] = useState(false);
   const [walletActionId, setWalletActionId] = useState(null);
@@ -49,9 +50,23 @@ export default function AdminDashboard({ onLogout }) {
     }
   };
 
+  const fetchPendingCount = useCallback(async () => {
+    try {
+      const res = await axios.get(`${WALLET_API_BASE}/requests?status=pending`);
+      const list = Array.isArray(res.data) ? res.data : [];
+      const count = list.filter(
+        (req) => String(req.status || '').toLowerCase() === 'pending'
+      ).length;
+      setPendingCount(count);
+    } catch (err) {
+      console.error('Error fetching pending wallet request count:', err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchItems();
-  }, []);
+    fetchPendingCount();
+  }, [fetchPendingCount]);
 
   const fetchWalletRequests = async (filterMode = walletFilter) => {
     setWalletLoading(true);
@@ -62,7 +77,16 @@ export default function AdminDashboard({ onLogout }) {
           ? `${WALLET_API_BASE}/requests?status=pending`
           : `${WALLET_API_BASE}/requests`;
       const res = await axios.get(url);
-      setWalletRequests(Array.isArray(res.data) ? res.data : []);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setWalletRequests(list);
+
+      if (filterMode === 'pending') {
+        setPendingCount(
+          list.filter((req) => String(req.status || '').toLowerCase() === 'pending').length
+        );
+      } else {
+        await fetchPendingCount();
+      }
     } catch (err) {
       console.error('Error fetching wallet requests:', err);
       setWalletError(
@@ -101,6 +125,7 @@ export default function AdminDashboard({ onLogout }) {
           : `Request #${requestId} rejected.`
       );
       await fetchWalletRequests(walletFilter);
+      await fetchPendingCount();
     } catch (err) {
       setWalletError(
         err.response?.data?.message || `Failed to ${decision} wallet request.`
@@ -244,59 +269,396 @@ export default function AdminDashboard({ onLogout }) {
   };
 
   const currentSubCategories = SUB_CATEGORIES[formData.category] || [];
+  const badgeText = pendingCount > 99 ? '99+' : String(pendingCount);
+  const totalUnits = items.reduce((sum, item) => sum + (Number(item.stock) || 0), 0);
 
   return (
-    <div style={{ width: '100%', height: '100%', backgroundColor: '#fdfbfb', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden' }}>
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        backgroundColor: '#fff9f9',
+        fontFamily: "'Montserrat', sans-serif",
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden'
+      }}
+    >
+      <style>
+        {`
+          @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800&display=swap');
+
+          @keyframes notifPulse {
+            0%, 100% { transform: translate(35%, -35%) scale(1); }
+            50% { transform: translate(35%, -35%) scale(1.08); }
+          }
+          .wallet-notif-badge {
+            animation: notifPulse 2s ease-in-out infinite;
+          }
+
+          .no-scrollbar {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+          }
+          .no-scrollbar::-webkit-scrollbar {
+            display: none;
+          }
+
+          .admin-pill-btn {
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+          }
+          .admin-pill-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(55, 4, 4, 0.22);
+          }
+          .admin-pill-btn:active {
+            transform: scale(0.98);
+          }
+
+          .admin-primary-btn {
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+          }
+          .admin-primary-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 7px 16px rgba(143, 11, 11, 0.28);
+          }
+          .admin-primary-btn:active:not(:disabled) {
+            transform: scale(0.985);
+          }
+
+          .kiosk-icon-btn {
+            transition: transform 0.14s ease, filter 0.14s ease;
+          }
+          .kiosk-icon-btn:hover {
+            transform: translateY(-1px) scale(1.05);
+            filter: brightness(1.08);
+          }
+          .kiosk-icon-btn:active {
+            transform: scale(0.95);
+          }
+
+          .admin-table-row:hover {
+            background-color: #fff5f5;
+          }
+        `}
+      </style>
+
+      {/* --- ENHANCED LAYERED CRIMSON & MAROON WAVE BACKDROP --- */}
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          zIndex: 0,
+          pointerEvents: 'none'
+        }}
+      >
+        <defs>
+          <linearGradient id="adminHeaderWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#720404" />
+            <stop offset="52%" stopColor="#a91414" />
+            <stop offset="100%" stopColor="#680303" />
+          </linearGradient>
+          <linearGradient id="adminRibbonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#c91818" />
+            <stop offset="60%" stopColor="#9c0c0c" />
+            <stop offset="100%" stopColor="#590303" />
+          </linearGradient>
+          <radialGradient id="adminSoftGlow" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stopColor="#ffd4d4" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#fff9f9" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Soft center highlight */}
+        <ellipse cx="720" cy="450" rx="700" ry="380" fill="url(#adminSoftGlow)" />
+
+        {/* Sweeping top & upper-mid crimson curves */}
+        <path
+          d="M0,0 L1440,0 L1440,140 C1020,120 560,185 0,265 Z"
+          fill="url(#adminHeaderWaveGrad)"
+          opacity="0.92"
+        />
+        <path
+          d="M0,210 C480,150 960,115 1440,155 L1440,215 C960,175 480,215 0,285 Z"
+          fill="url(#adminRibbonGrad)"
+          opacity="0.18"
+        />
+
+        {/* Sweeping bottom wave using the exact same header gradient */}
+        <path
+          d="M0,745 C440,685 920,735 1440,645 L1440,900 L0,900 Z"
+          fill="url(#adminHeaderWaveGrad)"
+          opacity="0.22"
+        />
+        <path
+          d="M0,795 C520,750 980,780 1440,705 L1440,900 L0,900 Z"
+          fill="url(#adminHeaderWaveGrad)"
+          opacity="0.92"
+        />
+      </svg>
 
       {/* Admin Top Header */}
-      <div style={{ backgroundColor: '#a91b1b', color: '#fff', padding: '1rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: '800' }}>PARSERS MERCHANDISE - Admin Inventory</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+      <header
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          background: 'linear-gradient(90deg, #720404 0%, #a91414 52%, #680303 100%)',
+          color: '#ffffff',
+          padding: '0.85rem 2rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1rem',
+          flexWrap: 'wrap',
+          boxShadow: '0 6px 18px rgba(55, 4, 4, 0.24)'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <img
+            src="/bsitlogo.png"
+            alt="BSIT Logo"
+            style={{
+              height: '44px',
+              width: '44px',
+              objectFit: 'contain',
+              backgroundColor: 'transparent',
+              filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35))'
+            }}
+          />
+          <div>
+            <div
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                letterSpacing: '1.6px',
+                textTransform: 'uppercase',
+                color: '#ffe4e4',
+                textShadow: '0 1px 3px rgba(0, 0, 0, 0.25)'
+              }}
+            >
+              PARSERS MERCHANDISE
+            </div>
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "'Outfit', 'Montserrat', sans-serif",
+                fontSize: '1.32rem',
+                fontWeight: 700,
+                letterSpacing: '0.6px',
+                color: '#ffffff',
+                textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)'
+              }}
+            >
+              Admin Inventory
+            </h2>
+          </div>
+        </div>
+
+        {/* Centered / Balanced Top Action Pills */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.75rem',
+            flexWrap: 'wrap'
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#8f0b0b',
+              padding: '0.42rem 0.9rem',
+              borderRadius: '999px',
+              fontSize: '0.78rem',
+              fontWeight: 800,
+              boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)'
+            }}
+          >
+            📦 {items.length} Items • {totalUnits} Units
+          </div>
+
           <button
             type="button"
             onClick={handleOpenWalletModal}
-            style={{ backgroundColor: '#fff', color: '#a91b1b', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
+            aria-label={
+              pendingCount > 0
+                ? `Wallet Requests (${pendingCount} pending)`
+                : 'Wallet Requests'
+            }
+            className="admin-pill-btn"
+            style={{
+              position: 'relative',
+              backgroundColor: '#ffffff',
+              color: '#9e0e0e',
+              border: 'none',
+              padding: '0.45rem 1rem',
+              borderRadius: '999px',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)'
+            }}
           >
             💳 Wallet Requests
+            {pendingCount > 0 && (
+              <span
+                className="wallet-notif-badge"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  transform: 'translate(35%, -35%)',
+                  minWidth: '20px',
+                  height: '20px',
+                  padding: pendingCount > 9 ? '0 5px' : '0',
+                  borderRadius: '999px',
+                  backgroundColor: '#ff1e1e',
+                  color: '#ffffff',
+                  border: '2px solid #ffffff',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
+                  pointerEvents: 'none'
+                }}
+              >
+                {badgeText}
+              </span>
+            )}
           </button>
+
           <button
             type="button"
             onClick={onLogout}
-            style={{ backgroundColor: '#fff', color: '#a91b1b', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
+            className="admin-pill-btn"
+            style={{
+              background: 'linear-gradient(180deg, #c41616 0%, #7d0707 100%)',
+              color: '#ffffff',
+              border: '1.5px solid rgba(255, 255, 255, 0.5)',
+              padding: '0.45rem 1rem',
+              borderRadius: '999px',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              boxShadow: '0 3px 10px rgba(0, 0, 0, 0.2)'
+            }}
           >
             Exit Admin X
           </button>
         </div>
-      </div>
+      </header>
 
       {errorMessage && (
-        <div style={{ backgroundColor: '#f9dede', color: '#a91b1b', padding: '0.8rem', textAlign: 'center', fontWeight: 'bold' }}>
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            backgroundColor: '#fde8e8',
+            color: '#8f0d0d',
+            borderBottom: '1px solid #f5bcbc',
+            padding: '0.65rem 1rem',
+            textAlign: 'center',
+            fontWeight: 700,
+            fontSize: '0.86rem'
+          }}
+        >
           {errorMessage}
         </div>
       )}
 
       {statusMessage && (
-        <div style={{ backgroundColor: '#eafaf1', color: '#1e6b3b', padding: '0.7rem', textAlign: 'center', fontWeight: 'bold' }}>
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            backgroundColor: '#eafaf1',
+            color: '#1e6b3b',
+            borderBottom: '1px solid #bce8cf',
+            padding: '0.65rem 1rem',
+            textAlign: 'center',
+            fontWeight: 700,
+            fontSize: '0.86rem'
+          }}
+        >
           {statusMessage}
         </div>
       )}
 
       {/* Main Layout Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', padding: '1.5rem', flex: 1, overflowY: 'auto' }}>
-
+      <div
+        className="no-scrollbar"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'grid',
+          gridTemplateColumns: 'minmax(300px, 1fr) minmax(380px, 2fr)',
+          gap: '1.35rem',
+          padding: '1.35rem 1.75rem',
+          flex: 1,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          boxSizing: 'border-box'
+        }}
+      >
         {/* Left Column: Add / Edit Form */}
-        <div style={{ backgroundColor: '#fff', padding: '1.2rem', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', border: '1px solid #eee' }}>
-          <h3 style={{ color: '#a91b1b', marginTop: 0 }}>{isEditing ? 'Edit Kiosk Item' : 'Add New Item'}</h3>
+        <div
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.97)',
+            padding: '1.35rem',
+            borderRadius: '18px',
+            boxShadow: '0 10px 26px rgba(72, 5, 5, 0.1)',
+            border: '1.5px solid #edd8d8',
+            alignSelf: 'start',
+            minWidth: 0
+          }}
+        >
+          <h3
+            style={{
+              color: '#9e0f0f',
+              margin: '0 0 0.95rem 0',
+              paddingBottom: '0.55rem',
+              borderBottom: '1.5px solid #f5e6e6',
+              fontSize: '1.05rem',
+              fontWeight: 800,
+              textAlign: 'center'
+            }}
+          >
+            {isEditing ? 'Edit Kiosk Item' : 'Add New Item'}
+          </h3>
 
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             <div>
-              <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Item Name:</label>
-              <input type="text" name="name" value={formData.name} onChange={handleChange} required placeholder="e.g. Org Polo Shirt" style={inputStyle} />
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                Item Name:
+              </label>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+                placeholder="e.g. Org Polo Shirt"
+                style={inputStyle}
+              />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
               <div>
-                <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Category:</label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                  Category:
+                </label>
                 <select name="category" value={formData.category} onChange={handleChange} style={inputStyle}>
                   <option value="Shirts">Shirts</option>
                   <option value="Caps">Caps</option>
@@ -307,7 +669,9 @@ export default function AdminDashboard({ onLogout }) {
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Sub-Category:</label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                  Sub-Category:
+                </label>
                 <select
                   name="subCategory"
                   value={formData.subCategory}
@@ -315,8 +679,8 @@ export default function AdminDashboard({ onLogout }) {
                   disabled={currentSubCategories.length === 0}
                   style={{
                     ...inputStyle,
-                    backgroundColor: currentSubCategories.length === 0 ? '#f2f2f2' : '#fff',
-                    color: currentSubCategories.length === 0 ? '#888' : '#000',
+                    backgroundColor: currentSubCategories.length === 0 ? '#f4efef' : '#fff',
+                    color: currentSubCategories.length === 0 ? '#8a7a7a' : '#1a1a1a',
                     cursor: currentSubCategories.length === 0 ? 'not-allowed' : 'pointer'
                   }}
                 >
@@ -331,9 +695,11 @@ export default function AdminDashboard({ onLogout }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
               <div>
-                <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Price (PHP):</label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                  Price (PHP):
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -347,7 +713,9 @@ export default function AdminDashboard({ onLogout }) {
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Stock Qty:</label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                  Stock Qty:
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -363,8 +731,10 @@ export default function AdminDashboard({ onLogout }) {
 
             {/* Upload Image Button Feature */}
             <div>
-              <label style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#444' }}>Product Image File:</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#5c1414', marginBottom: '0.25rem' }}>
+                Product Image File:
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '0.15rem' }}>
                 <input
                   type="file"
                   accept="image/*"
@@ -376,15 +746,15 @@ export default function AdminDashboard({ onLogout }) {
                   htmlFor="adminImageUpload"
                   style={{
                     flex: 1,
-                    padding: '0.6rem',
-                    backgroundColor: '#f5f5f5',
-                    border: '1px solid #ccc',
-                    borderRadius: '6px',
+                    padding: '0.62rem 0.75rem',
+                    backgroundColor: '#fff7f7',
+                    border: '1.5px dashed #c78f8f',
+                    borderRadius: '10px',
                     textAlign: 'center',
                     cursor: 'pointer',
-                    fontSize: '0.9rem',
-                    fontWeight: 'bold',
-                    color: '#333',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    color: '#7a0909',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
@@ -396,14 +766,32 @@ export default function AdminDashboard({ onLogout }) {
                   <button
                     type="button"
                     onClick={() => setFormData((prev) => ({ ...prev, image: '' }))}
-                    style={{ padding: '0.6rem 0.8rem', backgroundColor: '#d9534f', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold' }}
+                    style={{
+                      padding: '0.62rem 0.85rem',
+                      backgroundColor: '#c92a2a',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      fontSize: '0.8rem',
+                      fontWeight: 700
+                    }}
                   >
                     Remove
                   </button>
                 )}
               </div>
               {formData.image && (
-                <div style={{ marginTop: '0.5rem', padding: '0.4rem', border: '1px solid #eee', borderRadius: '6px', backgroundColor: '#fafafa', textAlign: 'center' }}>
+                <div
+                  style={{
+                    marginTop: '0.55rem',
+                    padding: '0.5rem',
+                    border: '1px solid #ecd8d8',
+                    borderRadius: '10px',
+                    backgroundColor: '#fffafa',
+                    textAlign: 'center'
+                  }}
+                >
                   <img
                     src={formData.image}
                     alt="Preview"
@@ -413,25 +801,53 @@ export default function AdminDashboard({ onLogout }) {
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+            {/* Centered Form Action Buttons */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: '0.6rem',
+                marginTop: '0.45rem'
+              }}
+            >
               <button
                 type="submit"
                 disabled={saving}
+                className="admin-primary-btn"
                 style={{
-                  flex: 1,
-                  padding: '0.8rem',
-                  backgroundColor: saving ? '#ccc' : '#a91b1b',
+                  minWidth: '150px',
+                  padding: '0.8rem 1.35rem',
+                  background: saving ? '#ccc' : 'linear-gradient(180deg, #b81414 0%, #850808 100%)',
                   color: '#fff',
                   border: 'none',
-                  borderRadius: '6px',
-                  fontWeight: 'bold',
-                  cursor: saving ? 'not-allowed' : 'pointer'
+                  borderRadius: '12px',
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontSize: '0.92rem',
+                  fontWeight: 800,
+                  cursor: saving ? 'not-allowed' : 'pointer',
+                  boxShadow: saving ? 'none' : '0 5px 12px rgba(122, 9, 9, 0.25)',
+                  textAlign: 'center'
                 }}
               >
                 {saving ? 'Saving...' : (isEditing ? 'Update Item' : 'Add Item')}
               </button>
               {isEditing && (
-                <button type="button" onClick={() => resetForm(true)} style={{ padding: '0.8rem', backgroundColor: '#ccc', color: '#333', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  onClick={() => resetForm(true)}
+                  style={{
+                    padding: '0.8rem 1.15rem',
+                    backgroundColor: '#efe5e5',
+                    color: '#5c1414',
+                    border: '1px solid #d4bebe',
+                    borderRadius: '12px',
+                    fontFamily: "'Montserrat', sans-serif",
+                    fontSize: '0.88rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
                   Cancel
                 </button>
               )}
@@ -439,49 +855,220 @@ export default function AdminDashboard({ onLogout }) {
           </form>
         </div>
 
-        {/* Right Column: Inventory List Table */}
-        <div style={{ backgroundColor: '#fff', padding: '1.2rem', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', border: '1px solid #eee', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ color: '#a91b1b', marginTop: 0 }}>Existing Kiosk Inventory ({items.length})</h3>
+        {/* Right Column: Inventory List Table (Hidden Scrollbar, Still Scrollable, No Sideward Scroll) */}
+        <div
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.97)',
+            padding: '1.35rem',
+            borderRadius: '18px',
+            boxShadow: '0 10px 26px rgba(72, 5, 5, 0.1)',
+            border: '1.5px solid #edd8d8',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            minWidth: 0
+          }}
+        >
+          <h3
+            style={{
+              color: '#9e0f0f',
+              margin: '0 0 0.85rem 0',
+              paddingBottom: '0.55rem',
+              borderBottom: '1.5px solid #f5e6e6',
+              fontSize: '1.05rem',
+              fontWeight: 800,
+              textAlign: 'center'
+            }}
+          >
+            Existing Kiosk Inventory ({items.length})
+          </h3>
 
-          <div style={{ flex: 1, overflowY: 'auto', maxHeight: '520px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+          <div
+            className="no-scrollbar"
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              maxHeight: '520px',
+              borderRadius: '12px',
+              border: '1px solid #f0e0e0'
+            }}
+          >
+            <table
+              style={{
+                width: '100%',
+                tableLayout: 'fixed',
+                borderCollapse: 'collapse',
+                fontSize: '0.84rem'
+              }}
+            >
               <thead>
-                <tr style={{ backgroundColor: '#f5f5f5', textAlign: 'left', borderBottom: '2px solid #ddd' }}>
-                  <th style={{ padding: '0.6rem' }}>Name</th>
-                  <th style={{ padding: '0.6rem' }}>Category</th>
-                  <th style={{ padding: '0.6rem' }}>Price</th>
-                  <th style={{ padding: '0.6rem' }}>Stock</th>
-                  <th style={{ padding: '0.6rem', textAlign: 'center' }}>Actions</th>
+                <tr
+                  style={{
+                    backgroundColor: '#fdf1f1',
+                    color: '#7a0909',
+                    textAlign: 'left',
+                    borderBottom: '2px solid #e6c8c8'
+                  }}
+                >
+                  <th style={{ width: '28%', padding: '0.65rem 0.6rem', fontWeight: 800 }}>Name</th>
+                  <th style={{ width: '25%', padding: '0.65rem 0.6rem', fontWeight: 800 }}>Category</th>
+                  <th style={{ width: '17%', padding: '0.65rem 0.6rem', fontWeight: 800 }}>Price</th>
+                  <th style={{ width: '12%', padding: '0.65rem 0.5rem', fontWeight: 800, textAlign: 'center' }}>Stock</th>
+                  <th style={{ width: '18%', padding: '0.65rem 0.5rem', fontWeight: 800, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr key={item.id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td style={{ padding: '0.6rem', fontWeight: 'bold' }}>{item.name}</td>
-                    <td style={{ padding: '0.6rem' }}>
-                      {item.category}{' '}
-                      {item.subCategory && item.subCategory !== 'None' && (
-                        <span style={{ fontSize: '0.75rem', color: '#777' }}>({item.subCategory})</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '0.6rem' }}>PHP {Number(item.price).toFixed(2)}</td>
-                    <td style={{ padding: '0.6rem' }}>{item.stock}</td>
-                    <td style={{ padding: '0.6rem', textAlign: 'center' }}>
-                      <button onClick={() => handleEdit(item)} style={{ padding: '0.3rem 0.6rem', backgroundColor: '#333', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem', marginRight: '4px' }}>Edit</button>
-                      <button onClick={() => handleDelete(item.id)} style={{ padding: '0.3rem 0.6rem', backgroundColor: '#d9534f', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem' }}>Delete</button>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((item) => {
+                  const stockNum = Number(item.stock) || 0;
+                  const isOut = stockNum === 0;
+                  const isLow = stockNum > 0 && stockNum <= 5;
+
+                  return (
+                    <tr
+                      key={item.id}
+                      className="admin-table-row"
+                      style={{ borderBottom: '1px solid #f3e6e6', transition: 'background-color 0.14s ease' }}
+                    >
+                      <td
+                        style={{
+                          padding: '0.62rem 0.6rem',
+                          fontWeight: 700,
+                          color: '#2b1212',
+                          wordBreak: 'break-word'
+                        }}
+                      >
+                        {item.name}
+                      </td>
+                      <td
+                        style={{
+                          padding: '0.62rem 0.6rem',
+                          color: '#3b2424',
+                          wordBreak: 'break-word'
+                        }}
+                      >
+                        {item.category}{' '}
+                        {item.subCategory && item.subCategory !== 'None' && (
+                          <span style={{ fontSize: '0.74rem', color: '#7a5c5c', fontWeight: 600 }}>
+                            ({item.subCategory})
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        style={{
+                          padding: '0.62rem 0.6rem',
+                          fontWeight: 700,
+                          color: '#8f0b0b',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        ₱{Number(item.price).toFixed(2)}
+                      </td>
+                      <td style={{ padding: '0.62rem 0.5rem', textAlign: 'center' }}>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: '999px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            backgroundColor: isOut ? '#fde8e8' : isLow ? '#fff4e0' : '#eafaf1',
+                            color: isOut ? '#9e0f0f' : isLow ? '#8a5200' : '#1e6b3b'
+                          }}
+                        >
+                          {item.stock}
+                        </span>
+                      </td>
+                      <td style={{ padding: '0.62rem 0.5rem', textAlign: 'center' }}>
+                        <div style={{ display: 'inline-flex', justifyContent: 'center', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(item)}
+                            aria-label={`Edit ${item.name}`}
+                            title="Edit Item"
+                            className="kiosk-icon-btn"
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              background: 'linear-gradient(180deg, #472020 0%, #260d0d 100%)',
+                              color: '#ffffff',
+                              border: '1px solid rgba(255, 255, 255, 0.25)',
+                              borderRadius: '9px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              boxShadow: '0 3px 8px rgba(38, 13, 13, 0.22)'
+                            }}
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 20h9" />
+                              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item.id)}
+                            aria-label={`Delete ${item.name}`}
+                            title="Delete Item"
+                            className="kiosk-icon-btn"
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              background: 'linear-gradient(180deg, #d62828 0%, #990f0f 100%)',
+                              color: '#ffffff',
+                              border: '1px solid rgba(255, 255, 255, 0.25)',
+                              borderRadius: '9px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              boxShadow: '0 3px 8px rgba(153, 15, 15, 0.25)'
+                            }}
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                              <line x1="10" y1="11" x2="10" y2="17" />
+                              <line x1="14" y1="11" x2="14" y2="17" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {items.length === 0 && (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: '#777' }}>No items found in inventory. Add your first item on the left!</td>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '2.2rem', color: '#7a6565', fontWeight: 600 }}>
+                      No items found in inventory. Add your first item on the left!
+                    </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
         </div>
-
       </div>
 
       {/* Floating Modal: Approve / Reject Top-Up & Withdraw Requests */}
@@ -492,7 +1079,7 @@ export default function AdminDashboard({ onLogout }) {
             position: 'fixed',
             inset: 0,
             zIndex: 10000,
-            backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            backgroundColor: 'rgba(35, 3, 3, 0.55)',
             backdropFilter: 'blur(2px)',
             display: 'flex',
             alignItems: 'center',
@@ -508,9 +1095,10 @@ export default function AdminDashboard({ onLogout }) {
               maxWidth: '760px',
               maxHeight: '82vh',
               backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              padding: '1.35rem',
-              boxShadow: '0 20px 48px rgba(0, 0, 0, 0.35)',
+              borderRadius: '20px',
+              border: '1.5px solid #e7d0d0',
+              padding: '1.4rem',
+              boxShadow: '0 20px 48px rgba(45, 5, 5, 0.32)',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.85rem',
@@ -518,8 +1106,8 @@ export default function AdminDashboard({ onLogout }) {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, color: '#a91b1b', fontSize: '1.15rem', fontWeight: '800' }}>
-                Wallet Top-Up & Withdraw Verification
+              <h3 style={{ margin: 0, color: '#9e0f0f', fontSize: '1.12rem', fontWeight: 800 }}>
+                Wallet Top-Up &amp; Withdraw Verification
               </h3>
               <button
                 type="button"
@@ -530,9 +1118,9 @@ export default function AdminDashboard({ onLogout }) {
                   height: '32px',
                   borderRadius: '50%',
                   border: 'none',
-                  backgroundColor: '#a91b1b',
+                  background: 'linear-gradient(180deg, #b81414 0%, #850808 100%)',
                   color: '#fff',
-                  fontWeight: 'bold',
+                  fontWeight: 800,
                   cursor: 'pointer'
                 }}
               >
@@ -540,52 +1128,61 @@ export default function AdminDashboard({ onLogout }) {
               </button>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => handleChangeWalletFilter('pending')}
-                  style={{
-                    padding: '0.42rem 0.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid #a91b1b',
-                    backgroundColor: walletFilter === 'pending' ? '#a91b1b' : '#fff',
-                    color: walletFilter === 'pending' ? '#fff' : '#a91b1b',
-                    fontWeight: 'bold',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Pending Only
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChangeWalletFilter('all')}
-                  style={{
-                    padding: '0.42rem 0.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid #a91b1b',
-                    backgroundColor: walletFilter === 'all' ? '#a91b1b' : '#fff',
-                    color: walletFilter === 'all' ? '#fff' : '#a91b1b',
-                    fontWeight: 'bold',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  All Requests
-                </button>
-              </div>
-
+            {/* Centered Filter & Refresh Controls */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: '0.55rem',
+                flexWrap: 'wrap'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleChangeWalletFilter('pending')}
+                style={{
+                  padding: '0.45rem 0.95rem',
+                  borderRadius: '999px',
+                  border: '1.5px solid #a91b1b',
+                  backgroundColor: walletFilter === 'pending' ? '#a91b1b' : '#fff',
+                  color: walletFilter === 'pending' ? '#fff' : '#a91b1b',
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Pending Only {pendingCount > 0 ? `(${badgeText})` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeWalletFilter('all')}
+                style={{
+                  padding: '0.45rem 0.95rem',
+                  borderRadius: '999px',
+                  border: '1.5px solid #a91b1b',
+                  backgroundColor: walletFilter === 'all' ? '#a91b1b' : '#fff',
+                  color: walletFilter === 'all' ? '#fff' : '#a91b1b',
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
+                }}
+              >
+                All Requests
+              </button>
               <button
                 type="button"
                 onClick={() => fetchWalletRequests(walletFilter)}
                 style={{
-                  padding: '0.42rem 0.85rem',
-                  borderRadius: '6px',
-                  border: '1px solid #ccc',
-                  backgroundColor: '#f5f5f5',
-                  color: '#333',
-                  fontWeight: 'bold',
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '999px',
+                  border: '1px solid #d4bebe',
+                  backgroundColor: '#fff7f7',
+                  color: '#5e1414',
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontWeight: 700,
                   fontSize: '0.8rem',
                   cursor: 'pointer'
                 }}
@@ -595,27 +1192,30 @@ export default function AdminDashboard({ onLogout }) {
             </div>
 
             {walletError && (
-              <div style={{ backgroundColor: '#f9dede', color: '#a91b1b', padding: '0.6rem 0.8rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 'bold' }}>
+              <div style={{ backgroundColor: '#fde8e8', color: '#9e0f0f', padding: '0.65rem 0.85rem', borderRadius: '10px', fontSize: '0.82rem', fontWeight: 700, textAlign: 'center' }}>
                 {walletError}
               </div>
             )}
 
             {walletFeedback && (
-              <div style={{ backgroundColor: '#eafaf1', color: '#1e6b3b', padding: '0.6rem 0.8rem', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 'bold' }}>
+              <div style={{ backgroundColor: '#eafaf1', color: '#1e6b3b', padding: '0.65rem 0.85rem', borderRadius: '10px', fontSize: '0.82rem', fontWeight: 700, textAlign: 'center' }}>
                 {walletFeedback}
               </div>
             )}
 
-            <div style={{ flex: 1, overflowY: 'auto', border: '1px solid #eee', borderRadius: '8px' }}>
+            <div
+              className="no-scrollbar"
+              style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', border: '1px solid #edd8d8', borderRadius: '12px' }}
+            >
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
                 <thead>
-                  <tr style={{ backgroundColor: '#f5f5f5', textAlign: 'left', borderBottom: '2px solid #ddd' }}>
-                    <th style={{ padding: '0.6rem' }}>ID</th>
-                    <th style={{ padding: '0.6rem' }}>School ID</th>
-                    <th style={{ padding: '0.6rem' }}>Type</th>
-                    <th style={{ padding: '0.6rem' }}>Amount</th>
-                    <th style={{ padding: '0.6rem' }}>Status</th>
-                    <th style={{ padding: '0.6rem', textAlign: 'center' }}>Action</th>
+                  <tr style={{ backgroundColor: '#fdf1f1', color: '#7a0909', textAlign: 'left', borderBottom: '2px solid #e6c8c8' }}>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800 }}>ID</th>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800 }}>School ID</th>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800 }}>Type</th>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800 }}>Amount</th>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800 }}>Status</th>
+                    <th style={{ padding: '0.65rem 0.7rem', fontWeight: 800, textAlign: 'center' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -638,33 +1238,33 @@ export default function AdminDashboard({ onLogout }) {
                       const isBusy = walletActionId === req.id;
 
                       return (
-                        <tr key={req.id} style={{ borderBottom: '1px solid #eee' }}>
-                          <td style={{ padding: '0.6rem' }}>#{req.id}</td>
-                          <td style={{ padding: '0.6rem', fontWeight: 'bold' }}>{req.schoolId}</td>
-                          <td style={{ padding: '0.6rem', textTransform: 'uppercase', fontWeight: 'bold', color: String(req.type).toLowerCase() === 'topup' ? '#1e6b3b' : '#a91b1b' }}>
+                        <tr key={req.id} style={{ borderBottom: '1px solid #f3e6e6' }}>
+                          <td style={{ padding: '0.65rem 0.7rem' }}>#{req.id}</td>
+                          <td style={{ padding: '0.65rem 0.7rem', fontWeight: 700 }}>{req.schoolId}</td>
+                          <td style={{ padding: '0.65rem 0.7rem', textTransform: 'uppercase', fontWeight: 800, color: String(req.type).toLowerCase() === 'topup' ? '#1e6b3b' : '#9e0f0f' }}>
                             {req.type}
                           </td>
-                          <td style={{ padding: '0.6rem', fontWeight: 'bold' }}>
+                          <td style={{ padding: '0.65rem 0.7rem', fontWeight: 700 }}>
                             ₱{Number(req.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
-                          <td style={{ padding: '0.6rem', textTransform: 'capitalize' }}>
+                          <td style={{ padding: '0.65rem 0.7rem', textTransform: 'capitalize' }}>
                             {req.status}
                           </td>
-                          <td style={{ padding: '0.6rem', textAlign: 'center' }}>
+                          <td style={{ padding: '0.65rem 0.7rem', textAlign: 'center' }}>
                             {isPending ? (
-                              <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                              <div style={{ display: 'inline-flex', justifyContent: 'center', gap: '0.4rem' }}>
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleVerifyRequest(req.id, 'approve')}
                                   style={{
-                                    padding: '0.32rem 0.65rem',
+                                    padding: '0.35rem 0.7rem',
                                     backgroundColor: '#1e6b3b',
                                     color: '#fff',
                                     border: 'none',
-                                    borderRadius: '4px',
+                                    borderRadius: '7px',
                                     fontSize: '0.78rem',
-                                    fontWeight: 'bold',
+                                    fontWeight: 700,
                                     cursor: isBusy ? 'not-allowed' : 'pointer'
                                   }}
                                 >
@@ -675,13 +1275,13 @@ export default function AdminDashboard({ onLogout }) {
                                   disabled={isBusy}
                                   onClick={() => handleVerifyRequest(req.id, 'reject')}
                                   style={{
-                                    padding: '0.32rem 0.65rem',
-                                    backgroundColor: '#d9534f',
+                                    padding: '0.35rem 0.7rem',
+                                    backgroundColor: '#c92a2a',
                                     color: '#fff',
                                     border: 'none',
-                                    borderRadius: '4px',
+                                    borderRadius: '7px',
                                     fontSize: '0.78rem',
-                                    fontWeight: 'bold',
+                                    fontWeight: 700,
                                     cursor: isBusy ? 'not-allowed' : 'pointer'
                                   }}
                                 >
@@ -708,10 +1308,14 @@ export default function AdminDashboard({ onLogout }) {
 
 const inputStyle = {
   width: '100%',
-  padding: '0.6rem',
-  borderRadius: '6px',
-  border: '1px solid #ccc',
-  fontSize: '0.9rem',
+  padding: '0.65rem 0.75rem',
+  borderRadius: '10px',
+  border: '1.5px solid #d9bcbc',
+  backgroundColor: '#ffffff',
+  color: '#1a1a1a',
+  fontFamily: "'Montserrat', sans-serif",
+  fontSize: '0.88rem',
+  fontWeight: 500,
   outline: 'none',
   boxSizing: 'border-box'
 };

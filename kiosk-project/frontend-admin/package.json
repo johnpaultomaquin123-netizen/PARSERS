@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "tablet": "start \"\" \"msedge\" --app=http://localhost:5174 --window-size=784,1064 && vite --mode tablet --port 5174",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

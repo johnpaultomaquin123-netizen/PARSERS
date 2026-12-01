@@ -406,7 +406,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
           width: '100%',
           maxWidth: '460px',
           padding: '0 1.75rem',
-          marginTop: showKeyboard ? '0.65rem' : '2.25rem',
+          marginTop: showKeyboard ? '0.85rem' : '3.85rem',
           transition: 'margin-top 0.22s ease',
           boxSizing: 'border-box',
           display: 'flex',
@@ -420,7 +420,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
             color: '#a91b1b',
             fontSize: '2.15rem',
             fontWeight: 800,
-            margin: showKeyboard ? '0 0 1rem 0' : '0 0 1.65rem 0',
+            margin: showKeyboard ? '0 0 0.85rem 0' : '0 0 1.35rem 0',
             transition: 'margin 0.22s ease',
             textAlign: 'center',
           }}
@@ -436,9 +436,9 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               color: '#8f0d0d',
               backgroundColor: '#fde8e8',
               border: '1px solid #f5bcbc',
-              padding: '0.8rem 1rem',
+              padding: '0.75rem 1rem',
               borderRadius: '12px',
-              margin: '0 0 1.1rem 0',
+              margin: '0 0 0.95rem 0',
               fontSize: '0.95rem',
               fontWeight: 600,
               textAlign: 'center',
@@ -465,7 +465,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               fontSize: '1.1rem',
               fontWeight: 500,
               color: '#1a1a1a',
-              marginBottom: '0.45rem',
+              marginBottom: '0.4rem',
               textAlign: 'left',
             }}
           >
@@ -498,7 +498,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
             style={{
               width: '100%',
               boxSizing: 'border-box',
-              padding: '0.95rem 1.25rem',
+              padding: '0.92rem 1.25rem',
               borderRadius: '14px',
               border: showKeyboard ? '2px solid #a91b1b' : '1.6px solid #7a0c0c',
               fontFamily: "'Montserrat', sans-serif",
@@ -509,7 +509,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               backgroundColor: '#ffffff',
               boxShadow: '0 4px 10px rgba(0, 0, 0, 0.12)',
               cursor: 'pointer',
-              marginBottom: '1.15rem',
+              marginBottom: '0.95rem',
             }}
           />
 
@@ -527,7 +527,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
                 fontSize: '1.1rem',
                 fontWeight: 500,
                 color: '#1a1a1a',
-                marginBottom: '0.45rem',
+                marginBottom: '0.4rem',
                 textAlign: 'left',
               }}
             >
@@ -541,7 +541,7 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
-                padding: '0.95rem 1.25rem',
+                padding: '0.92rem 1.25rem',
                 borderRadius: '14px',
                 border: showCalendar ? '2px solid #a91b1b' : '1.6px solid #7a0c0c',
                 fontFamily: "'Montserrat', sans-serif",
@@ -853,8 +853,8 @@ export default function RegisterScreen({ onRegister, onBack, errorMessage }) {
             className="register-submit-btn"
             style={{
               width: '100%',
-              marginTop: '1.65rem',
-              padding: '1.05rem 2rem',
+              marginTop: '1.4rem',
+              padding: '1rem 2rem',
               background: 'linear-gradient(180deg, #b31414 0%, #8f0b0b 100%)',
               color: '#ffffff',
               border: 'none',

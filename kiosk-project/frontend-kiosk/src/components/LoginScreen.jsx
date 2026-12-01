@@ -303,7 +303,7 @@ export default function LoginScreen({ onLogin, onBack, errorMessage }) {
           width: '100%',
           maxWidth: '460px',
           padding: '0 1.75rem',
-          marginTop: showKeyboard ? '0.85rem' : '3.25rem',
+          marginTop: showKeyboard ? '1.85rem' : '6rem',
           transition: 'margin-top 0.22s ease',
           boxSizing: 'border-box',
           display: 'flex',
