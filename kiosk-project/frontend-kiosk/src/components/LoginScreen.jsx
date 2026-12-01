@@ -1,25 +1,40 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export default function LoginScreen({ onLogin, onBack, errorMessage }) {
   const [schoolId, setSchoolId] = useState('');
   const [showKeyboard, setShowKeyboard] = useState(false);
+  const [localError, setLocalError] = useState('');
+
+  useEffect(() => {
+    setLocalError('');
+  }, [errorMessage]);
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    if (!schoolId) return;
+    const trimmedId = schoolId.trim();
+
+    if (!/^\d{7}$/.test(trimmedId)) {
+      setLocalError('School ID must be exactly 7 digits.');
+      return;
+    }
+
+    setLocalError('');
     setShowKeyboard(false);
-    onLogin(schoolId);
+    onLogin(trimmedId);
   };
 
   const handleKeyPress = (key) => {
     if (key === 'BACKSPACE') {
       setSchoolId((prev) => prev.slice(0, -1));
+      setLocalError('');
     } else if (key === 'CLEAR') {
       setSchoolId('');
+      setLocalError('');
     } else if (key === 'ENTER') {
       handleSubmit();
     } else if (/^\d$/.test(key)) {
-      setSchoolId((prev) => prev + key);
+      setSchoolId((prev) => (prev.length < 7 ? prev + key : prev));
+      setLocalError('');
     }
   };
 
@@ -29,6 +44,8 @@ export default function LoginScreen({ onLogin, onBack, errorMessage }) {
     ['7', '8', '9'],
     ['CLEAR', '0', 'BACKSPACE'],
   ];
+
+  const displayError = localError || errorMessage;
 
   return (
     <div
@@ -307,7 +324,7 @@ export default function LoginScreen({ onLogin, onBack, errorMessage }) {
           Login
         </h2>
 
-        {errorMessage && (
+        {displayError && (
           <p
             style={{
               width: '100%',
@@ -323,7 +340,7 @@ export default function LoginScreen({ onLogin, onBack, errorMessage }) {
               textAlign: 'center',
             }}
           >
-            {errorMessage}
+            {displayError}
           </p>
         )}
 
@@ -355,13 +372,17 @@ export default function LoginScreen({ onLogin, onBack, errorMessage }) {
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
+            maxLength={7}
             value={schoolId}
             onFocus={() => setShowKeyboard(true)}
             onClick={(e) => {
               e.stopPropagation();
               setShowKeyboard(true);
             }}
-            onChange={(e) => setSchoolId(e.target.value.replace(/\D/g, ''))}
+            onChange={(e) => {
+              setSchoolId(e.target.value.replace(/\D/g, '').slice(0, 7));
+              setLocalError('');
+            }}
             readOnly
             placeholder="Tap to enter School ID"
             required
