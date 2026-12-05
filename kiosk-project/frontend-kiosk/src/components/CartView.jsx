@@ -153,6 +153,7 @@ export default function CartView({
     (Array.isArray(cart) ? cart : readStoredCart(storageKey)).map((item) => item.id)
   );
 
+  const [paymentMethod, setPaymentMethod] = useState('wallet'); // 'wallet' | 'cash'
   const [stockNotices, setStockNotices] = useState({});
   const [checkoutError, setCheckoutError] = useState('');
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -257,7 +258,9 @@ export default function CartView({
   const resolvedWalletBalance = getWalletAmount(currentUser, walletBalance);
 
   const hasInsufficientBalance =
-    selectedItems.length > 0 && resolvedWalletBalance < finalTotal;
+    paymentMethod === 'wallet' &&
+    selectedItems.length > 0 &&
+    resolvedWalletBalance < finalTotal;
 
   const handleStepQuantity = (item, delta) => {
     const currentQty = Math.max(1, Number(item.quantity || 1));
@@ -351,7 +354,8 @@ export default function CartView({
           selectedItems,
           finalTotal,
           voucherToConsume,
-          productDiscount
+          productDiscount,
+          paymentMethod
         );
       }
 
@@ -709,6 +713,7 @@ export default function CartView({
                   })}
                 </div>
 
+                {/* Merchandise Discount Accordion */}
                 <div
                   style={{
                     width: '100%',
@@ -885,6 +890,94 @@ export default function CartView({
                   )}
                 </div>
 
+                {/* Payment Method Selector: Wallet vs Cash */}
+                <div
+                  style={{
+                    width: '100%',
+                    marginTop: '1rem',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #f2eaea',
+                    borderRadius: '12px',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                    padding: '0.85rem 1.1rem',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#222222',
+                      marginBottom: '0.6rem',
+                    }}
+                  >
+                    Payment Method
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '0.65rem',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('wallet');
+                        setCheckoutError('');
+                      }}
+                      aria-pressed={paymentMethod === 'wallet'}
+                      style={{
+                        padding: '0.65rem 0.85rem',
+                        borderRadius: '10px',
+                        border:
+                          paymentMethod === 'wallet'
+                            ? '1.5px solid #9e0f0f'
+                            : '1px solid #e2d4d4',
+                        backgroundColor:
+                          paymentMethod === 'wallet' ? '#fdf1f1' : '#ffffff',
+                        color: paymentMethod === 'wallet' ? '#7a0909' : '#222222',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        fontFamily: "'Montserrat', sans-serif",
+                        textAlign: 'center',
+                      }}
+                    >
+                      Wallet
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('cash');
+                        setCheckoutError('');
+                      }}
+                      aria-pressed={paymentMethod === 'cash'}
+                      style={{
+                        padding: '0.65rem 0.85rem',
+                        borderRadius: '10px',
+                        border:
+                          paymentMethod === 'cash'
+                            ? '1.5px solid #9e0f0f'
+                            : '1px solid #e2d4d4',
+                        backgroundColor:
+                          paymentMethod === 'cash' ? '#fdf1f1' : '#ffffff',
+                        color: paymentMethod === 'cash' ? '#7a0909' : '#222222',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        fontFamily: "'Montserrat', sans-serif",
+                        textAlign: 'center',
+                      }}
+                    >
+                      Cash
+                    </button>
+                  </div>
+                </div>
+
+                {/* Order Summary */}
                 <div style={{ marginTop: '1.35rem', padding: '0 0.25rem' }}>
                   <div
                     style={{
@@ -925,7 +1018,7 @@ export default function CartView({
                       alignItems: 'center',
                       fontSize: '0.85rem',
                       color: '#222222',
-                      marginBottom: '0.65rem',
+                      marginBottom: '0.5rem',
                     }}
                   >
                     <span>Merchandise discount</span>
@@ -935,6 +1028,22 @@ export default function CartView({
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.85rem',
+                      color: '#222222',
+                      marginBottom: '0.65rem',
+                    }}
+                  >
+                    <span>Payment method</span>
+                    <span style={{ fontWeight: 600 }}>
+                      {paymentMethod === 'cash' ? 'Cash' : 'Wallet'}
                     </span>
                   </div>
 

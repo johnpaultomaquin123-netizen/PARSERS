@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 
 const INVENTORY_API_BASE = 'http://localhost:5099/api/inventory';
 const WALLET_API_BASE = 'http://localhost:5099/api/wallet';
+const REALTIME_POLL_MS = 2000;
 
 const SUB_CATEGORIES = {
   Shirts: ['Polo Shirts', 'T-Shirts', 'Jersey', 'Uniform'],
@@ -12,6 +13,147 @@ const SUB_CATEGORIES = {
   Bags: ['Tote Bag', 'Sling Bag', 'Backpack'],
   Pins: []
 };
+
+function ConfirmActionModal({ modal, onCancel }) {
+  if (!modal) return null;
+
+  const tone = modal.tone || 'danger'; // 'danger' | 'success' | 'neutral'
+
+  const badgeColors =
+    tone === 'success'
+      ? { bg: '#eafaf1', color: '#1e6b3b', border: '#bce8cf' }
+      : tone === 'neutral'
+      ? { bg: '#fff5eb', color: '#9a4e00', border: '#f5d5b0' }
+      : { bg: '#fde8e8', color: '#9e0f0f', border: '#f5bcbc' };
+
+  const confirmButtonBg =
+    tone === 'success'
+      ? 'linear-gradient(180deg, #278a4d 0%, #185c32 100%)'
+      : 'linear-gradient(180deg, #c41616 0%, #850808 100%)';
+
+  return (
+    <div
+      onClick={onCancel}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 11000,
+        backgroundColor: 'rgba(28, 3, 3, 0.58)',
+        backdropFilter: 'blur(3px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+        boxSizing: 'border-box',
+        animation: 'floatFade 0.18s ease'
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '410px',
+          backgroundColor: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.65rem 1.75rem',
+          textAlign: 'center',
+          boxShadow: '0 24px 60px rgba(35, 4, 4, 0.42)',
+          border: `1.5px solid ${badgeColors.border}`,
+          fontFamily: "'Montserrat', sans-serif",
+          boxSizing: 'border-box',
+          animation: 'floatPop 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+        }}
+      >
+        <div
+          style={{
+            width: '50px',
+            height: '50px',
+            borderRadius: '50%',
+            margin: '0 auto 0.9rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '1.35rem',
+            fontWeight: 900,
+            backgroundColor: badgeColors.bg,
+            color: badgeColors.color
+          }}
+        >
+          {tone === 'success' ? '✓' : '?'}
+        </div>
+
+        <h3
+          style={{
+            margin: '0 0 0.5rem 0',
+            fontSize: '1.14rem',
+            fontWeight: 800,
+            color: '#2b1212'
+          }}
+        >
+          {modal.title}
+        </h3>
+
+        <p
+          style={{
+            margin: '0 0 1.4rem 0',
+            fontSize: '0.88rem',
+            lineHeight: 1.5,
+            color: '#5c4343'
+          }}
+        >
+          {modal.message}
+        </p>
+
+        <div style={{ display: 'flex', gap: '0.7rem', justifyContent: 'center' }}>
+          <button
+            type="button"
+            onClick={onCancel}
+            style={{
+              flex: 1,
+              padding: '0.78rem 1rem',
+              borderRadius: '11px',
+              border: '1.5px solid #d9c4c4',
+              backgroundColor: '#ffffff',
+              color: '#5c1414',
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 700,
+              fontSize: '0.86rem',
+              cursor: 'pointer'
+            }}
+          >
+            {modal.cancelText || 'Cancel'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const fn = modal.onConfirm;
+              onCancel();
+              if (typeof fn === 'function') {
+                fn();
+              }
+            }}
+            style={{
+              flex: 1,
+              padding: '0.78rem 1rem',
+              borderRadius: '11px',
+              border: 'none',
+              background: confirmButtonBg,
+              color: '#ffffff',
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 800,
+              fontSize: '0.86rem',
+              cursor: 'pointer',
+              boxShadow: '0 6px 14px rgba(122, 9, 9, 0.25)'
+            }}
+          >
+            {modal.confirmText || 'Confirm'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminDashboard({ onLogout }) {
   const [items, setItems] = useState([]);
@@ -28,6 +170,7 @@ export default function AdminDashboard({ onLogout }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmModal, setConfirmModal] = useState(null);
 
   // Wallet Requests Floating Modal State
   const [showWalletModal, setShowWalletModal] = useState(false);
@@ -39,20 +182,34 @@ export default function AdminDashboard({ onLogout }) {
   const [walletFeedback, setWalletFeedback] = useState('');
   const [walletError, setWalletError] = useState('');
 
-  // Fetch items on load
-  const fetchItems = async () => {
+  const isFetchingItemsRef = useRef(false);
+  const isFetchingWalletRef = useRef(false);
+
+  // Fetch items (supports silent background refresh)
+  const fetchItems = useCallback(async ({ silent = false } = {}) => {
+    if (isFetchingItemsRef.current) return;
+    isFetchingItemsRef.current = true;
     try {
-      const res = await axios.get(`${INVENTORY_API_BASE}`);
+      const res = await axios.get(`${INVENTORY_API_BASE}`, {
+        params: { _t: Date.now() }
+      });
       setItems(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error('Error fetching items:', err);
-      setErrorMessage('Failed to load items from server.');
+      if (!silent) {
+        setErrorMessage('Failed to load items from server.');
+      }
+    } finally {
+      isFetchingItemsRef.current = false;
     }
-  };
+  }, []);
 
+  // Poll pending wallet requests count so the red notification badge updates automatically
   const fetchPendingCount = useCallback(async () => {
     try {
-      const res = await axios.get(`${WALLET_API_BASE}/requests?status=pending`);
+      const res = await axios.get(`${WALLET_API_BASE}/requests`, {
+        params: { status: 'pending', _t: Date.now() }
+      });
       const list = Array.isArray(res.data) ? res.data : [];
       const count = list.filter(
         (req) => String(req.status || '').toLowerCase() === 'pending'
@@ -63,39 +220,84 @@ export default function AdminDashboard({ onLogout }) {
     }
   }, []);
 
+  const fetchWalletRequests = useCallback(
+    async (filterMode = walletFilter, { silent = false } = {}) => {
+      if (isFetchingWalletRef.current) return;
+      isFetchingWalletRef.current = true;
+      if (!silent) {
+        setWalletLoading(true);
+        setWalletError('');
+      }
+      try {
+        const params =
+          filterMode === 'pending'
+            ? { status: 'pending', _t: Date.now() }
+            : { _t: Date.now() };
+        const res = await axios.get(`${WALLET_API_BASE}/requests`, { params });
+        const list = Array.isArray(res.data) ? res.data : [];
+        setWalletRequests(list);
+
+        if (filterMode === 'pending') {
+          setPendingCount(
+            list.filter((req) => String(req.status || '').toLowerCase() === 'pending').length
+          );
+        } else {
+          await fetchPendingCount();
+        }
+      } catch (err) {
+        console.error('Error fetching wallet requests:', err);
+        if (!silent) {
+          setWalletError(
+            err.response?.data?.message || 'Failed to load wallet requests from server.'
+          );
+        }
+      } finally {
+        if (!silent) {
+          setWalletLoading(false);
+        }
+        isFetchingWalletRef.current = false;
+      }
+    },
+    [walletFilter, fetchPendingCount]
+  );
+
+  // Initial load + automatic background polling for inventory & wallet badge
   useEffect(() => {
     fetchItems();
     fetchPendingCount();
-  }, [fetchPendingCount]);
 
-  const fetchWalletRequests = async (filterMode = walletFilter) => {
-    setWalletLoading(true);
-    setWalletError('');
-    try {
-      const url =
-        filterMode === 'pending'
-          ? `${WALLET_API_BASE}/requests?status=pending`
-          : `${WALLET_API_BASE}/requests`;
-      const res = await axios.get(url);
-      const list = Array.isArray(res.data) ? res.data : [];
-      setWalletRequests(list);
+    const intervalId = setInterval(() => {
+      fetchPendingCount();
+      fetchItems({ silent: true });
+    }, REALTIME_POLL_MS);
 
-      if (filterMode === 'pending') {
-        setPendingCount(
-          list.filter((req) => String(req.status || '').toLowerCase() === 'pending').length
-        );
-      } else {
-        await fetchPendingCount();
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchPendingCount();
+        fetchItems({ silent: true });
       }
-    } catch (err) {
-      console.error('Error fetching wallet requests:', err);
-      setWalletError(
-        err.response?.data?.message || 'Failed to load wallet requests from server.'
-      );
-    } finally {
-      setWalletLoading(false);
-    }
-  };
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [fetchItems, fetchPendingCount]);
+
+  // Auto-refresh the wallet modal table while it is open
+  useEffect(() => {
+    if (!showWalletModal) return;
+
+    const intervalId = setInterval(() => {
+      fetchWalletRequests(walletFilter, { silent: true });
+    }, REALTIME_POLL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [showWalletModal, walletFilter, fetchWalletRequests]);
 
   const handleOpenWalletModal = () => {
     setWalletFeedback('');
@@ -111,7 +313,7 @@ export default function AdminDashboard({ onLogout }) {
     fetchWalletRequests(nextFilter);
   };
 
-  const handleVerifyRequest = async (requestId, decision) => {
+  const executeVerifyRequest = async (requestId, decision) => {
     if (walletActionId) return;
     setWalletActionId(requestId);
     setWalletFeedback('');
@@ -133,6 +335,27 @@ export default function AdminDashboard({ onLogout }) {
     } finally {
       setWalletActionId(null);
     }
+  };
+
+  const handleVerifyRequest = (req, decision) => {
+    if (!req || walletActionId) return;
+    const isApprove = decision === 'approve';
+    const amtText = `₱${Number(req.amount || 0).toLocaleString('en-PH', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+    const typeLabel = String(req.type || '').toUpperCase();
+
+    setConfirmModal({
+      tone: isApprove ? 'success' : 'danger',
+      title: isApprove ? 'Approve Wallet Request?' : 'Reject Wallet Request?',
+      message: isApprove
+        ? `Approve ${typeLabel} of ${amtText} for School ID ${req.schoolId} (Request #${req.id})?`
+        : `Reject ${typeLabel} of ${amtText} for School ID ${req.schoolId} (Request #${req.id})?`,
+      confirmText: isApprove ? 'Approve' : 'Reject',
+      cancelText: 'Cancel',
+      onConfirm: () => executeVerifyRequest(req.id, decision)
+    });
   };
 
   const handleChange = (e) => {
@@ -164,38 +387,12 @@ export default function AdminDashboard({ onLogout }) {
     reader.readAsDataURL(file);
   };
 
-  const handleSave = async (e) => {
-    e.preventDefault();
-    if (saving) return;
-
-    setErrorMessage('');
-    setStatusMessage('');
-
-    const parsedPrice = parseFloat(formData.price);
-    const parsedStock = parseInt(formData.stock, 10);
-
-    if (Number.isNaN(parsedPrice) || parsedPrice < 0 || Number.isNaN(parsedStock) || parsedStock < 0) {
-      setErrorMessage('Price and Stock quantity must be valid non-negative numbers.');
-      return;
-    }
-
-    const availableSubs = SUB_CATEGORIES[formData.category] || [];
-    const normalizedSubCategory = availableSubs.length > 0 ? formData.subCategory : 'None';
-
-    const payload = {
-      name: formData.name.trim(),
-      category: formData.category,
-      subCategory: normalizedSubCategory,
-      price: parsedPrice,
-      stock: parsedStock,
-      imageUrl: formData.image
-    };
-
+  const submitItemPayload = async (payload, editingMode, editId) => {
     setSaving(true);
     try {
-      if (isEditing) {
-        await axios.put(`${INVENTORY_API_BASE}/${formData.id}`, {
-          id: formData.id,
+      if (editingMode) {
+        await axios.put(`${INVENTORY_API_BASE}/${editId}`, {
+          id: editId,
           ...payload
         });
         setStatusMessage('Item updated successfully.');
@@ -223,6 +420,54 @@ export default function AdminDashboard({ onLogout }) {
     }
   };
 
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (saving) return;
+
+    setErrorMessage('');
+    setStatusMessage('');
+
+    const trimmedName = formData.name.trim();
+    const parsedPrice = parseFloat(formData.price);
+    const parsedStock = parseInt(formData.stock, 10);
+
+    if (!trimmedName) {
+      setErrorMessage('Item name is required.');
+      return;
+    }
+
+    if (Number.isNaN(parsedPrice) || parsedPrice < 0 || Number.isNaN(parsedStock) || parsedStock < 0) {
+      setErrorMessage('Price and Stock quantity must be valid non-negative numbers.');
+      return;
+    }
+
+    const availableSubs = SUB_CATEGORIES[formData.category] || [];
+    const normalizedSubCategory = availableSubs.length > 0 ? formData.subCategory : 'None';
+
+    const payload = {
+      name: trimmedName,
+      category: formData.category,
+      subCategory: normalizedSubCategory,
+      price: parsedPrice,
+      stock: parsedStock,
+      imageUrl: formData.image
+    };
+
+    const editingSnapshot = isEditing;
+    const idSnapshot = formData.id;
+
+    setConfirmModal({
+      tone: editingSnapshot ? 'neutral' : 'success',
+      title: editingSnapshot ? 'Confirm Item Update?' : 'Confirm Add New Item?',
+      message: editingSnapshot
+        ? `Save changes to "${trimmedName}" (₱${parsedPrice.toFixed(2)}, ${parsedStock} units)?`
+        : `Add "${trimmedName}" (${formData.category}) at ₱${parsedPrice.toFixed(2)} with ${parsedStock} stock?`,
+      confirmText: editingSnapshot ? 'Update Item' : 'Add Item',
+      cancelText: 'Cancel',
+      onConfirm: () => submitItemPayload(payload, editingSnapshot, idSnapshot)
+    });
+  };
+
   const handleEdit = (item) => {
     const availableSubs = SUB_CATEGORIES[item.category] || [];
     setFormData({
@@ -239,16 +484,40 @@ export default function AdminDashboard({ onLogout }) {
     setStatusMessage('');
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this kiosk item?')) {
-      try {
-        await axios.delete(`${INVENTORY_API_BASE}/${id}`);
-        setStatusMessage('Item deleted.');
-        fetchItems();
-      } catch (err) {
-        setErrorMessage(err.response?.data?.message || 'Failed to delete item.');
-      }
+  const executeDelete = async (id) => {
+    try {
+      await axios.delete(`${INVENTORY_API_BASE}/${id}`);
+      setStatusMessage('Item deleted.');
+      fetchItems();
+    } catch (err) {
+      setErrorMessage(err.response?.data?.message || 'Failed to delete item.');
     }
+  };
+
+  const handleDelete = (item) => {
+    setConfirmModal({
+      tone: 'danger',
+      title: 'Delete Kiosk Item?',
+      message: `Are you sure you want to permanently delete "${item.name}" from inventory?`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      onConfirm: () => executeDelete(item.id)
+    });
+  };
+
+  const handleExitAdminClick = () => {
+    setConfirmModal({
+      tone: 'danger',
+      title: 'Exit Admin Dashboard?',
+      message: 'Are you sure you want to log out and exit Admin mode?',
+      confirmText: 'Exit Admin',
+      cancelText: 'Stay Here',
+      onConfirm: () => {
+        if (typeof onLogout === 'function') {
+          onLogout();
+        }
+      }
+    });
   };
 
   const resetForm = (clearStatus = true) => {
@@ -290,6 +559,11 @@ export default function AdminDashboard({ onLogout }) {
         {`
           @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800&display=swap');
 
+          @keyframes floatFade { from { opacity: 0; } to { opacity: 1; } }
+          @keyframes floatPop {
+            from { opacity: 0; transform: scale(0.93) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+          }
           @keyframes notifPulse {
             0%, 100% { transform: translate(35%, -35%) scale(1); }
             50% { transform: translate(35%, -35%) scale(1.08); }
@@ -344,6 +618,11 @@ export default function AdminDashboard({ onLogout }) {
           }
         `}
       </style>
+
+      <ConfirmActionModal
+        modal={confirmModal}
+        onCancel={() => setConfirmModal(null)}
+      />
 
       {/* --- ENHANCED LAYERED CRIMSON & MAROON WAVE BACKDROP --- */}
       <svg
@@ -416,7 +695,8 @@ export default function AdminDashboard({ onLogout }) {
           alignItems: 'center',
           gap: '1rem',
           flexWrap: 'wrap',
-          boxShadow: '0 6px 18px rgba(55, 4, 4, 0.24)'
+          boxShadow: '0 6px 18px rgba(55, 4, 4, 0.24)',
+          flexShrink: 0
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
@@ -540,7 +820,7 @@ export default function AdminDashboard({ onLogout }) {
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={handleExitAdminClick}
             className="admin-pill-btn"
             style={{
               background: 'linear-gradient(180deg, #c41616 0%, #7d0707 100%)',
@@ -571,7 +851,8 @@ export default function AdminDashboard({ onLogout }) {
             padding: '0.65rem 1rem',
             textAlign: 'center',
             fontWeight: 700,
-            fontSize: '0.86rem'
+            fontSize: '0.86rem',
+            flexShrink: 0
           }}
         >
           {errorMessage}
@@ -589,7 +870,8 @@ export default function AdminDashboard({ onLogout }) {
             padding: '0.65rem 1rem',
             textAlign: 'center',
             fontWeight: 700,
-            fontSize: '0.86rem'
+            fontSize: '0.86rem',
+            flexShrink: 0
           }}
         >
           {statusMessage}
@@ -607,20 +889,23 @@ export default function AdminDashboard({ onLogout }) {
           gap: '1.35rem',
           padding: '1.35rem 1.75rem',
           flex: 1,
-          overflowY: 'auto',
-          overflowX: 'hidden',
+          minHeight: 0,
+          overflow: 'hidden',
           boxSizing: 'border-box'
         }}
       >
-        {/* Left Column: Add / Edit Form */}
+        {/* Left Column: Add / Edit Form (Vertically Centered) */}
         <div
+          className="no-scrollbar"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.97)',
             padding: '1.35rem',
             borderRadius: '18px',
             boxShadow: '0 10px 26px rgba(72, 5, 5, 0.1)',
             border: '1.5px solid #edd8d8',
-            alignSelf: 'start',
+            alignSelf: 'center',
+            maxHeight: '100%',
+            overflowY: 'auto',
             minWidth: 0
           }}
         >
@@ -855,7 +1140,7 @@ export default function AdminDashboard({ onLogout }) {
           </form>
         </div>
 
-        {/* Right Column: Inventory List Table (Hidden Scrollbar, Still Scrollable, No Sideward Scroll) */}
+        {/* Right Column: Inventory List Table (Stretches to Bottom, Hidden Scrollbar) */}
         <div
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.97)',
@@ -865,8 +1150,10 @@ export default function AdminDashboard({ onLogout }) {
             border: '1.5px solid #edd8d8',
             display: 'flex',
             flexDirection: 'column',
+            height: '100%',
             minHeight: 0,
-            minWidth: 0
+            minWidth: 0,
+            boxSizing: 'border-box'
           }}
         >
           <h3
@@ -877,7 +1164,8 @@ export default function AdminDashboard({ onLogout }) {
               borderBottom: '1.5px solid #f5e6e6',
               fontSize: '1.05rem',
               fontWeight: 800,
-              textAlign: 'center'
+              textAlign: 'center',
+              flexShrink: 0
             }}
           >
             Existing Kiosk Inventory ({items.length})
@@ -887,9 +1175,9 @@ export default function AdminDashboard({ onLogout }) {
             className="no-scrollbar"
             style={{
               flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
               overflowX: 'hidden',
-              maxHeight: '520px',
               borderRadius: '12px',
               border: '1px solid #f0e0e0'
             }}
@@ -905,6 +1193,9 @@ export default function AdminDashboard({ onLogout }) {
               <thead>
                 <tr
                   style={{
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 1,
                     backgroundColor: '#fdf1f1',
                     color: '#7a0909',
                     textAlign: 'left',
@@ -1018,7 +1309,7 @@ export default function AdminDashboard({ onLogout }) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(item.id)}
+                            onClick={() => handleDelete(item)}
                             aria-label={`Delete ${item.name}`}
                             title="Delete Item"
                             className="kiosk-icon-btn"
@@ -1256,7 +1547,7 @@ export default function AdminDashboard({ onLogout }) {
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => handleVerifyRequest(req.id, 'approve')}
+                                  onClick={() => handleVerifyRequest(req, 'approve')}
                                   style={{
                                     padding: '0.35rem 0.7rem',
                                     backgroundColor: '#1e6b3b',
@@ -1273,7 +1564,7 @@ export default function AdminDashboard({ onLogout }) {
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => handleVerifyRequest(req.id, 'reject')}
+                                  onClick={() => handleVerifyRequest(req, 'reject')}
                                   style={{
                                     padding: '0.35rem 0.7rem',
                                     backgroundColor: '#c92a2a',

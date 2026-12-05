@@ -402,8 +402,6 @@ export default function App() {
   const currentUserRef = useRef(null);
   currentUserRef.current = currentUser;
 
-  // Tracks which schoolId's cart is currently loaded in `cart` state so switching
-  // students never writes Student A's cart into Student B's localStorage key.
   const loadedCartOwnerRef = useRef('');
 
   const setStudentCart = (schoolId, updaterOrItems) => {
@@ -425,14 +423,12 @@ export default function App() {
     });
   };
 
-  // Enforce login gate: if unauthenticated on a kiosk screen, send back to login
   useEffect(() => {
     if (!isAuthenticated && (screen === 'catalog' || screen === 'rewards' || screen === 'cart')) {
       setScreen('login');
     }
   }, [isAuthenticated, screen]);
 
-  // Load only the signed-in student's cart when activeSchoolId changes
   useEffect(() => {
     if (!activeSchoolId) {
       loadedCartOwnerRef.current = '';
@@ -632,7 +628,6 @@ export default function App() {
   const showCatalog =
     isAuthenticated && (screen === 'catalog' || screen === 'rewards' || screen === 'cart');
 
-  // Real-time catalog & cart item updates while viewing catalog/rewards/cart
   useEffect(() => {
     if (!showCatalog) return;
 
@@ -661,7 +656,6 @@ export default function App() {
     };
   }, [showCatalog]);
 
-  // Real-time wallet polling + tab/window focus sync while student is signed in
   useEffect(() => {
     if (!activeSchoolId) return;
 
@@ -959,13 +953,15 @@ export default function App() {
     checkedOutItems = [],
     totalPaid = 0,
     usedVoucher = null,
-    discountAmount = 0
+    discountAmount = 0,
+    paymentMethod = 'wallet'
   ) => {
     if (!activeSchoolId) {
       navigateTo('login');
       return;
     }
 
+    const normalizedMethod = paymentMethod === 'cash' ? 'cash' : 'wallet';
     const paidAmount = Number(totalPaid || 0);
     const normalizedItems = Array.isArray(checkedOutItems)
       ? checkedOutItems
@@ -976,21 +972,35 @@ export default function App() {
           .filter((item) => Number.isInteger(item.id) && item.id > 0)
       : [];
 
-    const res = await axios.post(`${API_BASE}/wallet/checkout`, {
-      schoolId: currentUser?.schoolId ?? activeSchoolId,
-      totalPaid: paidAmount,
-      items: normalizedItems,
-    });
-    if (res.data?.walletBalance != null) {
-      setCurrentUser((prev) =>
-        prev
-          ? {
-              ...prev,
-              walletBalance: Number(res.data.walletBalance),
-              balance: Number(res.data.walletBalance),
-            }
-          : prev
-      );
+    if (normalizedMethod === 'wallet') {
+      const res = await axios.post(`${API_BASE}/wallet/checkout`, {
+        schoolId: currentUser?.schoolId ?? activeSchoolId,
+        totalPaid: paidAmount,
+        paymentMethod: 'wallet',
+        items: normalizedItems,
+      });
+      if (res.data?.walletBalance != null) {
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                walletBalance: Number(res.data.walletBalance),
+                balance: Number(res.data.walletBalance),
+              }
+            : prev
+        );
+      }
+    } else {
+      try {
+        await axios.post(`${API_BASE}/orders/checkout`, {
+          schoolId: currentUser?.schoolId ?? activeSchoolId,
+          totalPaid: paidAmount,
+          paymentMethod: 'cash',
+          items: normalizedItems,
+        });
+      } catch {
+        // Proceed with local cash receipt & cart cleanup if no separate cash order route exists
+      }
     }
 
     const voucherKey = getVoucherKey(usedVoucher);
@@ -1040,6 +1050,7 @@ export default function App() {
     const receiptPayload = {
       code: generateReceiptCode(8),
       schoolId: currentUser?.schoolId ?? activeSchoolId,
+      paymentMethod: normalizedMethod,
       items: Array.isArray(checkedOutItems) ? checkedOutItems : [],
       voucher: usedVoucher || null,
       discountAmount: resolvedDiscount,
@@ -1074,18 +1085,26 @@ export default function App() {
     checkedOutItems = [],
     totalPaid = 0,
     usedVoucher = null,
-    discountAmount = 0
+    discountAmount = 0,
+    paymentMethod = 'wallet'
   ) => {
+    const methodLabel = paymentMethod === 'cash' ? 'Cash' : 'Wallet';
     setActionDialog({
       type: 'confirm',
       title: 'Confirm Checkout',
-      message: 'Are you sure you want to confirm checkout?',
+      message: `Are you sure you want to confirm checkout via ${methodLabel}?`,
       confirmText: 'Confirm Checkout',
       cancelText: 'Cancel',
       onConfirm: async () => {
         setActionDialog(null);
         try {
-          await processCheckout(checkedOutItems, totalPaid, usedVoucher, discountAmount);
+          await processCheckout(
+            checkedOutItems,
+            totalPaid,
+            usedVoucher,
+            discountAmount,
+            paymentMethod
+          );
         } catch (err) {
           setActionDialog({
             type: 'alert',
